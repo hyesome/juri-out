@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { countSignatures } from "@/lib/signatures";
+
+export const dynamic = "force-dynamic";
+
+const NAV = [
+  { no: "01", href: "/sign", title: "퇴임 촉구 서명", desc: "롤링페이퍼에 촉구문을 남기세요" },
+  { no: "02", href: "/evidence", title: "퇴임 촉구 근거 모음집", desc: "촉구 서명에 담긴 서주리 사진 모음" },
+  { no: "03", href: "/games", title: "미니게임", desc: "서맨틀 · 얘야 얼굴이 왜그러니 · 날려라 서듈" },
+];
+
+export default async function Home() {
+  const count = await countSignatures().catch(() => null);
+  return (
+    <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+      <div className="topbar">
+        <span>서주리 회장 퇴임 촉구 본부</span>
+        {count !== null && <span className="chip">서명 {count}명</span>}
+      </div>
+      <section style={{ padding: "28px 16px 20px", borderBottom: "3px solid var(--ink)" }}>
+        <p className="eyebrow">긴급 · 전원 필독</p>
+        <h1 className="display" style={{ fontSize: 52, margin: "10px 0 14px" }}>
+          서주리
+          <br />
+          <span style={{ color: "var(--red)" }}>회장 퇴임</span>
+          <br />
+          촉구한다!
+        </h1>
+        <p style={{ fontWeight: 700, lineHeight: 1.6, margin: 0 }}>
+          그동안 수고 많으셨습니다.
+          <br />
+          이제 그만 내려오시라는 뜻을 모아 전달합니다.
+        </p>
+      </section>
+      <nav>
+        {NAV.map((n) => (
+          <Link key={n.no} href={n.href} style={{ display: "flex", gap: 14, alignItems: "center", padding: "18px 16px", borderBottom: "2px solid var(--ink)" }}>
+            <span className="display" style={{ fontSize: 28, color: "var(--red)", width: 40 }}>{n.no}</span>
+            <span style={{ flex: 1 }}>
+              <span className="display" style={{ fontSize: 22, display: "block" }}>{n.title}</span>
+              <span className="muted" style={{ fontSize: 13 }}>{n.desc}</span>
+            </span>
+            <span style={{ fontWeight: 900 }}>→</span>
+          </Link>
+        ))}
+      </nav>
+      <div style={{ padding: "24px 16px 32px", marginTop: "auto" }}>
+        <Link href="/sign/write" className="btn">지금 서명하기</Link>
+      </div>
+    </main>
+  );
+}

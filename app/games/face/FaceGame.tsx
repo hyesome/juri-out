@@ -1,0 +1,247 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FACE_LAYOUT, PART_LABEL, SAMPLE_PARTS, type FaceParts, type Part, type PartKind } from "@/lib/face";
+import styles from "./face.module.css";
+
+const KINDS: PartKind[] = ["eyes", "nose", "mouth"];
+const SPEED = [0.9, 1.15, 1.35]; // 릴마다 속도를 조금씩 다르게 (칸/초 × 10)
+
+type Reel = { offset: number; stopping: null | { from: number; to: number; t0: number }; result: number | null };
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => res(img);
+    img.onerror = rej;
+    img.src = src;
+  });
+}
+
+export default function FaceGame() {
+  const [parts, setParts] = useState<FaceParts | null>(null);
+  const [results, setResults] = useState<(number | null)[]>([null, null, null]);
+  const [phase, setPhase] = useState<"play" | "result">("play");
+  const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
+  const [notice, setNotice] = useState("");
+  const reels = useRef<Reel[]>(KINDS.map(() => ({ offset: Math.random() * 10, stopping: null, result: null })));
+  const strips = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    fetch("/api/face-parts")
+      .then((r) => r.json())
+      .then((d: FaceParts) =>
+        setParts({
+          base: d.base,
+          eyes: d.eyes.length ? d.eyes : SAMPLE_PARTS.eyes,
+          nose: d.nose.length ? d.nose : SAMPLE_PARTS.nose,
+          mouth: d.mouth.length ? d.mouth : SAMPLE_PARTS.mouth,
+        }),
+      )
+      .catch(() => setParts({ base: null, ...SAMPLE_PARTS }));
+  }, []);
+
+  // 릴 애니메이션: offset 단위는 '칸'
+  useEffect(() => {
+    if (!parts || phase !== "play") return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      KINDS.forEach((k, i) => {
+        const reel = reels.current[i];
+        const n = parts[k].length;
+        if (reel.result === null && !reel.stopping) reel.offset += dt * SPEED[i] * 10;
+        if (reel.stopping) {
+          const p = Math.min(1, (now - reel.stopping.t0) / 700);
+          const ease = 1 - Math.pow(1 - p, 3);
+          reel.offset = reel.stopping.from + (reel.stopping.to - reel.stopping.from) * ease;
+          if (p >= 1) {
+            reel.result = ((Math.round(reel.stopping.to) % n) + n) % n;
+            reel.stopping = null;
+            setResults((r) => r.map((v, j) => (j === i ? reel.result : v)));
+          }
+        }
+        const el = strips.current[i];
+        if (el) el.style.transform = `translateX(${-((reel.offset % n) / (n * 2)) * 100}%)`;
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [parts, phase]);
+
+  const nextReel = results.findIndex((r) => r === null);
+  const anyStopping = reels.current.some((r) => r.stopping);
+
+  function stop() {
+    if (nextReel < 0) return;
+    const reel = reels.current[nextReel];
+    if (reel.stopping) return;
+    const target = Math.ceil(reel.offset) + 1;
+    reel.stopping = { from: reel.offset, to: target, t0: performance.now() };
+    setResults((r) => [...r]); // 버튼 상태 갱신
+  }
+
+  function reset() {
+    reels.current = KINDS.map(() => ({ offset: Math.random() * 10, stopping: null, result: null }));
+    setResults([null, null, null]);
+    if (png) URL.revokeObjectURL(png.url);
+    setPng(null);
+    setNotice("");
+    setPhase("play");
+  }
+
+  const picked = (k: PartKind, i: number): Part | null => (parts && results[i] !== null ? parts[k][results[i]!] : null);
+
+  const compose = useCallback(async () => {
+    if (!parts) return;
+    const W = 900;
+    const H = 1200;
+    const pad = 60;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H + 220;
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#F4F0E6";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const fw = W - pad * 2;
+    const fh = H - pad * 2;
+    if (parts.base) {
+      const base = await loadImage(parts.base);
+      const s = Math.max(fw / base.width, fh / base.height);
+      const sw = fw / s;
+      const sh = fh / s;
+      ctx.drawImage(base, (base.width - sw) / 2, (base.height - sh) / 2, sw, sh, pad, pad, fw, fh);
+    } else {
+      ctx.fillStyle = "#f1d2bd";
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H / 2, fw * 0.42, fh * 0.46, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const [i, k] of KINDS.entries()) {
+      const p = picked(k, i);
+      if (!p) continue;
+      const img = await loadImage(p.url);
+      const L = FACE_LAYOUT[k];
+      const bx = pad + L.left * fw;
+      const by = pad + L.top * fh;
+      const bw = L.width * fw;
+      const bh = L.height * fh;
+      const s = Math.min(bw / img.width, bh / img.height);
+      ctx.drawImage(img, bx + (bw - img.width * s) / 2, by + (bh - img.height * s) / 2, img.width * s, img.height * s);
+    }
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = "#111";
+    ctx.strokeRect(pad, pad, fw, fh);
+    ctx.fillStyle = "#B3261E";
+    ctx.font = "64px 'Black Han Sans', sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("얘야 얼굴이 왜그러니", W / 2, H + 60);
+    ctx.fillStyle = "#111";
+    ctx.font = "bold 34px 'Noto Sans KR', sans-serif";
+    ctx.fillText(KINDS.map((k, i) => `${PART_LABEL[k]} ${picked(k, i)?.name ?? "-"}`).join(" · "), W / 2, H + 130);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+    if (blob) setPng({ blob, url: URL.createObjectURL(blob) });
+    setPhase("result");
+  }, [parts, results]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function download() {
+    if (!png) return;
+    const a = document.createElement("a");
+    a.href = png.url;
+    a.download = "얘야-얼굴이-왜그러니.png";
+    a.click();
+  }
+
+  async function share() {
+    if (!png) return;
+    const file = new File([png.blob], "face.png", { type: "image/png" });
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: "얘야 얼굴이 왜그러니" }).catch(() => {});
+    } else {
+      download();
+      setNotice("이 브라우저는 바로 공유가 안 돼서 이미지를 저장했어요.");
+    }
+  }
+
+  return (
+    <main>
+      <div className="topbar">
+        <Link href="/games">← 게임 목록</Link>
+        <span>B · 얘야 얼굴이 왜그러니</span>
+      </div>
+      <div className="page">
+        {phase === "play" ? (
+          <>
+            <h1 className="display" style={{ fontSize: 28, margin: "4px 0 6px" }}>얘야 얼굴이 왜그러니</h1>
+            <p className="muted" style={{ fontSize: 14, margin: "0 0 16px" }}>눈 → 코 → 입 순서로 멈춤! 을 눌러 얼굴을 완성하세요.</p>
+            <div className={styles.face}>
+              {parts?.base ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={parts.base} alt="서주리 얼굴형" className={styles.base} crossOrigin="anonymous" />
+              ) : (
+                <div className={styles.baseFallback} />
+              )}
+              {parts &&
+                KINDS.map((k, i) => {
+                  const L = FACE_LAYOUT[k];
+                  const list = parts[k];
+                  return (
+                    <div
+                      key={k}
+                      className={`${styles.slot} ${i === nextReel ? styles.active : ""} ${results[i] !== null ? styles.done : ""}`}
+                      style={{ left: `${L.left * 100}%`, top: `${L.top * 100}%`, width: `${L.width * 100}%`, height: `${L.height * 100}%` }}
+                    >
+                      <div ref={(el) => { strips.current[i] = el; }} className={styles.strip} style={{ width: `${list.length * 2 * 100}%` }}>
+                        {[...list, ...list].map((p, j) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={j} src={p.url} alt="" draggable={false} crossOrigin="anonymous" />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              {!parts?.base && parts && <span className={styles.noBase}>회장님 얼굴 사진 등록 전이라 그림으로 보여요</span>}
+            </div>
+            <div className={styles.chips}>
+              {KINDS.map((k, i) => (
+                <span key={k} className="chip" style={results[i] === null ? { borderColor: "var(--ink)", color: "var(--muted)" } : undefined}>
+                  {PART_LABEL[k]} · {picked(k, i)?.name ?? "돌아가는 중"}
+                </span>
+              ))}
+            </div>
+            {nextReel >= 0 ? (
+              <button className="btn" onClick={stop} disabled={!parts || anyStopping}>
+                멈춤! ({PART_LABEL[KINDS[nextReel]]})
+              </button>
+            ) : (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <button className="btn ghost" onClick={reset}>다시 돌리기</button>
+                <button className="btn" onClick={compose}>결과 보기</button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="eyebrow">완성!</p>
+            <h1 className="display" style={{ fontSize: 28, margin: "4px 0 16px" }}>이게 서주리라고?</h1>
+            {png && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={png.url} alt="완성된 얼굴" className="card" style={{ width: "100%", padding: 0, marginBottom: 18 }} />
+            )}
+            {notice && <p className="hint">{notice}</p>}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+              <button className="btn dark sm" onClick={download}>이미지 저장</button>
+              <button className="btn sm" onClick={share}>공유하기</button>
+            </div>
+            <button className="btn ghost sm" onClick={reset}>다시 돌리기</button>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
