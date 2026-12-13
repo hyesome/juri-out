@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { signInWithGoogle } from "@/lib/auth-browser";
 import { extractFace, type Extracted } from "@/lib/face-extract";
 import styles from "./make.module.css";
 
@@ -14,14 +13,16 @@ const LABELS: [ImgKey, string][] = [
   ["mouth", "입"],
 ];
 
-export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn: boolean; defaultName: string; isAdmin: boolean }) {
+export default function MakeParts() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [parts, setParts] = useState<Extracted | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<"" | "detect" | "upload">("");
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
-  const [name, setName] = useState(defaultName);
+  const [name, setName] = useState("");
+  const [adminCode, setAdminCode] = useState("");
+  useEffect(() => setName(localStorage.getItem("juri-name") ?? ""), []);
   const [consent, setConsent] = useState(false);
   const [asBase, setAsBase] = useState(false);
 
@@ -69,6 +70,7 @@ export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn
     if (asBase) {
       fd.set("base", parts.base, "base.png");
       fd.set("layout", JSON.stringify(parts.layout)); // 이 얼굴에서 잰 눈·코·입 칸
+      fd.set("adminCode", adminCode);
     }
     else {
       fd.set("face", parts.base, "face.png"); // 지운 얼굴형은 저장만 (게임 바탕은 관리자가 정한 것만)
@@ -78,6 +80,7 @@ export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn
     const json = await res.json().catch(() => ({}));
     setBusy("");
     if (!res.ok) return setError(json.error ?? "등록하지 못했어요.");
+    if (!asBase) localStorage.setItem("juri-name", name.trim());
     setDone(asBase ? "바탕 얼굴을 바꿨어요!" : "얼굴형과 눈·코·입 조각을 등록했어요! 눈·코·입은 룰렛에 바로 나와요.");
   }
 
@@ -116,29 +119,28 @@ export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn
 
             <section className={`card ${styles.register}`}>
               <p className="eyebrow">룰렛에 등록하기</p>
-              {!loggedIn ? (
-                <>
-                  <p style={{ fontSize: 14, lineHeight: 1.6 }}>등록하려면 구글 로그인이 필요해요. 위 조각은 ‘저장’ 버튼으로 내려받을 수 있어요.</p>
-                  <button className="btn sm" onClick={() => signInWithGoogle("/games/face/make")}>구글로 로그인</button>
-                </>
-              ) : (
+              {(
                 <>
                   <div className="field" style={{ marginTop: 10 }}>
                     <label htmlFor="pname">조각 이름 (룰렛에 표시)</label>
                     <input id="pname" className="input" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
                   </div>
-                  {isAdmin && (
-                    <label className={styles.check}>
-                      <input type="checkbox" checked={asBase} onChange={(e) => setAsBase(e.target.checked)} />
-                      관리자: 이 얼굴형을 게임 바탕(회장님 얼굴)으로 쓰기
-                    </label>
+                  <label className={styles.check}>
+                    <input type="checkbox" checked={asBase} onChange={(e) => setAsBase(e.target.checked)} />
+                    관리자: 이 얼굴형을 게임 바탕(회장님 얼굴)으로 쓰기
+                  </label>
+                  {asBase && (
+                    <div className="field">
+                      <label htmlFor="acode">관리자 코드</label>
+                      <input id="acode" className="input" type="password" value={adminCode} onChange={(e) => setAdminCode(e.target.value)} />
+                    </div>
                   )}
                   <label className={styles.check}>
                     <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
                     제 얼굴이거나, 사진 속 본인에게 게임에 쓰는 것을 허락받았어요.
                   </label>
                   {done && <p style={{ color: "var(--red)", fontWeight: 900 }}>{done}</p>}
-                  <button className="btn" onClick={upload} disabled={!consent || busy !== "" || !!done}>
+                  <button className="btn" onClick={upload} disabled={!consent || !name.trim() || (asBase && !adminCode) || busy !== "" || !!done}>
                     {busy === "upload" ? "등록 중…" : asBase ? "바탕 얼굴로 등록" : "얼굴형 · 눈 · 코 · 입 등록"}
                   </button>
                   {done && <Link href="/games/face" className="btn ghost sm" style={{ marginTop: 12 }}>룰렛 돌리러 가기 →</Link>}
