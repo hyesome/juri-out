@@ -20,7 +20,7 @@ function RankCell({ g }: { g: Guess }) {
   );
 }
 
-export default function Semantle() {
+export default function Semantle({ round }: { round: string }) {
   const [info, setInfo] = useState<Info | null>(null);
   const [guesses, setGuesses] = useState<Guess[]>([]);
   const [last, setLast] = useState<Guess | null>(null);
@@ -105,7 +105,7 @@ export default function Semantle() {
       </div>
       <div className="page">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", margin: "4px 0 6px" }}>
-          <h1 className="display" style={{ fontSize: 30, margin: 0 }}>서맨틀 {info?.ready ? (info.test ? "테스트" : `제${info.no}회`) : ""}</h1>
+          <h1 className="display" style={{ fontSize: 30, margin: 0 }}>서맨틀 {round}</h1>
           <span className="chip">시도 {guesses.length}회</span>
         </div>
         <p className="muted" style={{ fontSize: 13, margin: "0 0 14px" }}>뜻이 가까울수록 유사도가 높아요. 오늘의 비밀 단어를 맞혀 보세요.</p>
@@ -114,16 +114,14 @@ export default function Semantle() {
           <p className="empty card">오늘의 퍼즐을 준비 중이에요.<br />조금만 기다려 주세요!</p>
         ) : (
           <>
-            {info?.ready && (
-              <div className={styles.stats}>
-                {(["1위", "10위", "1000위"] as const).map((l, i) => (
-                  <div key={l}>
-                    <span className="muted">{l}</span>
-                    <b>{info.top[i].toFixed(2)}</b>
-                  </div>
-                ))}
-              </div>
-            )}
+            <div className={styles.stats} aria-busy={!info}>
+              {(["1위", "10위", "1000위"] as const).map((l, i) => (
+                <div key={l}>
+                  <span className="muted">{l}</span>
+                  {info?.ready ? <b>{info.top[i].toFixed(2)}</b> : <b className={styles.skeleton} aria-label="불러오는 중" />}
+                </div>
+              ))}
+            </div>
             <form onSubmit={guess} className={styles.form}>
               <input className="input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="단어 입력" disabled={!info?.ready || solved} />
               <button className="btn sm" style={{ width: 90 }} disabled={busy || !input.trim() || solved}>추측</button>
