@@ -1,12 +1,26 @@
-.face { position: relative; width: 100%; aspect-ratio: 3 / 4; border: 3px solid var(--ink); background: #fff; overflow: hidden; margin-bottom: 14px; }
+.wrap { display: flex; flex-direction: column; min-height: 100dvh; }
+.body { flex: 1; display: flex; flex-direction: column; padding: 14px 16px calc(20px + env(safe-area-inset-bottom)); }
+
+.steps { display: flex; gap: 4px; list-style: none; margin: 0 0 12px; padding: 0; }
+.steps li { flex: 1; text-align: center; padding: 6px 0; font-size: 11px; font-weight: 900; white-space: nowrap; background: #fff; color: #8a8275; border: 2px solid #d9d2c3; }
+.steps li.now { background: var(--red); color: #fff; border-color: var(--ink); }
+.steps li.past { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+/* 짧은 화면에서도 조이스틱까지 한 화면에 들어오도록 카드 폭을 화면 높이에 맞춤 */
+.card { position: relative; width: min(100%, calc((100dvh - 390px) * 0.75)); min-width: 220px; aspect-ratio: 3 / 4; margin: 0 auto; border: 3px solid var(--ink); overflow: hidden; background: #efe6e4; touch-action: none; user-select: none; }
 .base { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-.baseFallback { position: absolute; inset: 6% 8%; border-radius: 50%; background: #f1d2bd; }
-.noBase { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
-.slot { position: absolute; overflow: hidden; background: rgba(255, 255, 255, 0.35); }
-.slot.under { background: transparent; }
-.frame { position: absolute; pointer-events: none; outline: 2px dashed rgba(17, 17, 17, 0.35); }
-.active { outline: 3px solid var(--red); }
-.done { outline: none; }
-.strip { display: flex; height: 100%; will-change: transform; }
-.strip img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: fill; user-select: none; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.piece { position: absolute; pointer-events: none; }
+.held { z-index: 10; filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.3)); transform: scale(1.08); }
+.badge { position: absolute; top: 12px; right: 12px; z-index: 11; padding: 4px 10px; background: var(--red); color: #fff; border: 2px solid var(--ink); font-family: var(--display); font-size: 18px; transform: rotate(-6deg); }
+
+.hint { margin: 12px 0 0; font-size: 13px; color: var(--muted); text-align: center; }
+
+.controls { margin-top: auto; padding-top: 14px; display: flex; justify-content: space-between; align-items: center; padding-left: 6px; padding-right: 6px; }
+.pad { position: relative; width: 168px; height: 168px; flex: none; border-radius: 50%; background: radial-gradient(circle at 50% 40%, #fff 0, #ece6da 70%); border: 3px solid var(--ink); box-shadow: 0 8px 0 var(--ink); touch-action: none; container-type: inline-size; cursor: grab; }
+.ring { position: absolute; left: 50%; top: 50%; width: 56%; height: 56%; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed #cfc6b5; pointer-events: none; }
+.knob { position: absolute; left: 50%; top: 50%; width: 42%; height: 42%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e0574b 0, var(--red) 55%, #7d1a14 100%); border: 3px solid var(--ink); box-shadow: 0 6px 10px rgba(0, 0, 0, 0.3); pointer-events: none; }
+.drop { width: 104px; height: 104px; flex: none; border: 3px solid var(--ink); background: var(--red); color: #fff; font-family: var(--display); font-size: 26px; box-shadow: 0 8px 0 var(--ink); cursor: pointer; }
+.drop:active { transform: translateY(4px); box-shadow: 0 4px 0 var(--ink); }
+
+.finish { margin-top: auto; padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.finishRow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

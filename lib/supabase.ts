@@ -15,7 +15,6 @@ export function db(): SupabaseClient {
 }
 
 export const PHOTO_BUCKET = "photos";
-export const FACE_BUCKET = "face-parts";
 const SIGNED_URL_TTL = 60 * 60; // 1시간
 
 export async function signUrls(bucket: string, paths: string[]): Promise<Record<string, string>> {
