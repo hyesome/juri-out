@@ -13,12 +13,21 @@ create table if not exists public.signatures (
 alter table public.signatures add column if not exists device_id text;
 create index if not exists signatures_device_id_idx on public.signatures(device_id);
 
+-- 기기별 닉네임 (첫 방문 때 정함). 관리자 확인용
+create table if not exists public.devices (
+  device_id text primary key,
+  nickname text not null check (char_length(nickname) between 1 and 12),
+  updated_at timestamptz not null default now()
+);
+alter table public.devices enable row level security;
+
 -- 관리자용 (SQL Editor 에서): 같은 기기에서 쓴 촉구문 묶어 보기
 drop view if exists public.signature_authors;
 create or replace view public.signature_authors with (security_invoker = true) as
-  select device_id, count(*) as signatures, array_agg(name order by created_at) as names,
-         min(created_at) as first_at, max(created_at) as last_at
-  from public.signatures group by device_id;
+  select s.device_id, d.nickname, count(*) as signatures, array_agg(s.name order by s.created_at) as names,
+         min(s.created_at) as first_at, max(s.created_at) as last_at
+  from public.signatures s left join public.devices d on d.device_id = s.device_id
+  group by s.device_id, d.nickname;
 revoke all on public.signature_authors from anon, authenticated;
 
 create table if not exists public.signature_photos (
