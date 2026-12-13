@@ -7,7 +7,7 @@ let client: SupabaseClient | null = null;
 /** 서버 전용 클라이언트. service_role 키를 쓰므로 클라이언트 컴포넌트에서 import 하면 안 됩니다. */
 export function db(): SupabaseClient {
   if (!client) {
-    client = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
+    client = createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), {
       auth: { persistSession: false },
     });
   }

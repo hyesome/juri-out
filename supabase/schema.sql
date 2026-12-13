@@ -4,9 +4,20 @@ create table if not exists public.signatures (
   id bigint generated always as identity primary key,
   name text not null check (char_length(name) between 1 and 30),
   message text not null check (char_length(message) between 1 and 500),
+  user_id uuid references auth.users(id) on delete set null, -- 구글 로그인한 작성자
   hidden boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+-- 이미 테이블을 만든 경우를 위한 추가 (여러 번 실행해도 안전)
+alter table public.signatures add column if not exists user_id uuid references auth.users(id) on delete set null;
+create index if not exists signatures_user_id_idx on public.signatures(user_id);
+
+-- 작성자 확인용 (관리자만, SQL Editor 에서): 누가 어떤 촉구문을 썼는지
+create or replace view public.signature_authors with (security_invoker = true) as
+  select s.id, s.name, u.email, u.raw_user_meta_data->>'full_name' as google_name, s.created_at
+  from public.signatures s left join auth.users u on u.id = s.user_id;
+revoke all on public.signature_authors from anon, authenticated;
 
 create table if not exists public.signature_photos (
   id bigint generated always as identity primary key,

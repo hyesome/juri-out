@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { compressImage } from "@/lib/image";
+import { signOut } from "@/lib/auth-browser";
 import { MESSAGE_MAX, NAME_MAX, PHOTO_MAX } from "@/lib/limits";
 import styles from "./write.module.css";
 
 type Picked = { blob: Blob; url: string };
 
-export default function WriteForm() {
+export default function WriteForm({ defaultName, email }: { defaultName: string; email: string }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(defaultName);
   const [message, setMessage] = useState("");
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
@@ -73,6 +74,13 @@ export default function WriteForm() {
           <br />
           <span style={{ color: "var(--red)" }}>촉구합니다!</span>
         </h1>
+
+        <p className="hint" style={{ margin: "-12px 0 18px" }}>
+          {email} 로 로그인됨 ·{" "}
+          <button type="button" onClick={signOut} style={{ background: "none", border: 0, padding: 0, textDecoration: "underline", color: "inherit", fontSize: 12 }}>
+            로그아웃
+          </button>
+        </p>
 
         <div className="field">
           <label htmlFor="name">서명인</label>

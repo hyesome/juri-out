@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, PHOTO_BUCKET } from "@/lib/supabase";
+import { currentUser } from "@/lib/auth-server";
 import { MESSAGE_MAX, NAME_MAX, PHOTO_BYTES_MAX, PHOTO_MAX } from "@/lib/limits";
 
 const ALLOWED = new Map([
@@ -12,6 +13,8 @@ function bad(error: string, status = 400) {
 }
 
 export async function POST(request: Request) {
+  const user = await currentUser();
+  if (!user) return bad("구글 로그인 후 서명할 수 있어요.", 401);
   const form = await request.formData().catch(() => null);
   if (!form) return bad("잘못된 요청입니다.");
   const name = String(form.get("name") ?? "").trim();
@@ -26,7 +29,7 @@ export async function POST(request: Request) {
     if (p.size > PHOTO_BYTES_MAX) return bad("사진 용량이 너무 커요.");
   }
 
-  const { data: sig, error } = await db().from("signatures").insert({ name, message }).select("id").single();
+  const { data: sig, error } = await db().from("signatures").insert({ name, message, user_id: user.id }).select("id").single();
   if (error || !sig) return bad("저장하지 못했어요. 잠시 후 다시 시도해 주세요.", 500);
 
   const rows: { signature_id: number; path: string }[] = [];

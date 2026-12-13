@@ -1,0 +1,81 @@
+# 자동 배포: main 에 푸시하면 Vercel 운영 배포, PR 을 열면 미리보기 배포 + 주소를 PR 댓글로 남깁니다.
+# 필요한 레포 Secrets (Settings → Secrets and variables → Actions):
+#   VERCEL_TOKEN       https://vercel.com/account/tokens 에서 발급
+#   VERCEL_ORG_ID      로컬에서 `npx vercel link` 후 .vercel/project.json 의 orgId
+#   VERCEL_PROJECT_ID  같은 파일의 projectId
+# 사이트 환경 변수(Supabase 키, ACCESS_CODE)는 Vercel 프로젝트 설정에 넣어 두면 `vercel pull` 이 가져옵니다.
+# 시크릿이 아직 없으면 배포 단계는 건너뛰고 빌드 검사만 합니다.
+name: CI / Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    # 다른 사람 포크에서 온 PR 에는 시크릿이 없으므로 배포하지 않음
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: 시크릿 확인
+        id: secrets
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::VERCEL_TOKEN / VERCEL_ORG_ID / VERCEL_PROJECT_ID 시크릿이 없어 배포를 건너뜁니다."
+          fi
+      - uses: actions/checkout@v4
+        if: steps.secrets.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Vercel 배포
+        id: deploy
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then TARGET=production; PROD=--prod; else TARGET=preview; PROD=; fi
+          npx --yes vercel@latest pull --yes --environment=$TARGET --token="$VERCEL_TOKEN"
+          npx --yes vercel@latest build $PROD --token="$VERCEL_TOKEN"
+          URL=$(npx --yes vercel@latest deploy --prebuilt $PROD --token="$VERCEL_TOKEN")
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          echo "배포 완료: $URL" >> "$GITHUB_STEP_SUMMARY"
+      - name: 미리보기 주소 PR 댓글
+        if: steps.deploy.outputs.url && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              ...context.repo,
+              issue_number: context.issue.number,
+              body: `미리보기 배포: ${{ steps.deploy.outputs.url }}`,
+            });

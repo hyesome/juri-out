@@ -1,6 +1,6 @@
 // 얼굴 게임 사진을 Supabase 비공개 버킷(face-parts)에 올립니다. 레포에는 사진을 넣지 마세요.
 //
-// 사용법 (프로젝트 폴더에서, .env.local 에 SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY 가 있어야 함):
+// 사용법 (프로젝트 폴더에서, .env.local 에 NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY 가 있어야 함):
 //   node --env-file=.env.local scripts/upload-face.mjs base  ./회장정면.jpg
 //   node --env-file=.env.local scripts/upload-face.mjs eyes  ./눈.png  "홍길동"
 //   node --env-file=.env.local scripts/upload-face.mjs nose  ./코.png  "홍길동"
@@ -18,9 +18,9 @@ if (!FOLDERS.includes(folder) || !file) {
   console.error("사용법: node --env-file=.env.local scripts/upload-face.mjs <base|eyes|nose|mouth> <파일> [이름]");
   process.exit(1);
 }
-const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
+const { NEXT_PUBLIC_SUPABASE_URL: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  console.error(".env.local 에 SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 를 넣어 주세요.");
+  console.error(".env.local 에 NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY 를 넣어 주세요.");
   process.exit(1);
 }
 
