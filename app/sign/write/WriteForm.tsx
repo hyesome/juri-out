@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { compressImage } from "@/lib/image";
+import { clearEditPass, readEditPass } from "@/lib/edit-pass";
 import { MESSAGE_MAX, NAME_MAX, PASSWORD_MAX, PASSWORD_MIN, PHOTO_MAX } from "@/lib/limits";
 import styles from "./write.module.css";
 
@@ -34,8 +35,15 @@ export default function WriteForm({ edit }: { edit?: EditTarget }) {
   useEffect(() => {
     if (!edit) setName(localStorage.getItem("juri-name") ?? "");
   }, [edit]);
-  const askPassword = !edit || edit.needsPassword;
-  const passwordOk = !askPassword || (edit ? password.length > 0 : password.length >= PASSWORD_MIN);
+  // 수정: 상세 화면의 확인 창에서 확인한 비밀번호를 이어 받음. 없으면 상세 화면으로 돌려보냄
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (!edit?.needsPassword) return;
+    const saved = readEditPass(edit.id);
+    if (saved) setPassword(saved);
+    else router.replace(`/sign/${edit.id}`);
+  }, [edit, router]);
+  const passwordOk = edit ? !edit.needsPassword || password.length > 0 : password.length >= PASSWORD_MIN;
   const room = PHOTO_MAX - kept.length - photos.length;
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -59,6 +67,27 @@ export default function WriteForm({ edit }: { edit?: EditTarget }) {
     setPhotos((prev) => prev.filter((_, j) => j !== i));
   }
 
+  async function remove() {
+    if (!edit) return;
+    setBusy(true);
+    setError("");
+    const res = await fetch(`/api/signatures/${edit.id}`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => ({}));
+      setError(json.error ?? "지우지 못했어요. 잠시 후 다시 시도해 주세요.");
+      setBusy(false);
+      setAsking(false);
+      return;
+    }
+    clearEditPass(edit.id);
+    router.push("/sign");
+    router.refresh();
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !message.trim() || !passwordOk) return;
@@ -67,7 +96,7 @@ export default function WriteForm({ edit }: { edit?: EditTarget }) {
     const fd = new FormData();
     fd.set("name", name.trim());
     fd.set("message", message.trim());
-    if (askPassword) fd.set("password", password);
+    if (!edit || edit.needsPassword) fd.set("password", password);
     if (edit) edit.photos.filter((p) => !kept.some((k) => k.id === p.id)).forEach((p) => fd.append("removePhotos", String(p.id)));
     photos.forEach((p, i) => fd.append("photos", p.blob, `photo-${i}.${p.blob.type === "image/webp" ? "webp" : "jpg"}`));
     const res = await fetch(edit ? `/api/signatures/${edit.id}` : "/api/signatures", { method: edit ? "PATCH" : "POST", body: fd });
@@ -77,7 +106,8 @@ export default function WriteForm({ edit }: { edit?: EditTarget }) {
       setBusy(false);
       return;
     }
-    if (!edit) localStorage.setItem("juri-name", name.trim());
+    if (edit) clearEditPass(edit.id);
+    else localStorage.setItem("juri-name", name.trim());
     router.push(`/sign/${json.id}`);
     router.refresh();
   }
@@ -137,7 +167,7 @@ export default function WriteForm({ edit }: { edit?: EditTarget }) {
           </span>
         </div>
 
-        {askPassword && (
+        {!edit && (
           <div className="field">
             <label htmlFor="password">비밀번호</label>
             <input
@@ -147,11 +177,33 @@ export default function WriteForm({ edit }: { edit?: EditTarget }) {
               value={password}
               maxLength={PASSWORD_MAX}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={edit ? "글 쓸 때 정한 비밀번호" : `${PASSWORD_MIN}자 이상`}
-              autoComplete={edit ? "current-password" : "new-password"}
+              placeholder={`${PASSWORD_MIN}자 이상`}
+              autoComplete="new-password"
               required
             />
-            {!edit && <span className="hint">나중에 글을 고치거나 지울 때 필요해요. 잊지 않게 적어 두세요.</span>}
+            <span className="hint">나중에 글을 고치거나 지울 때 필요해요. 잊지 않게 적어 두세요.</span>
+          </div>
+        )}
+
+        {edit && (
+          <div className={styles.danger}>
+            {asking ? (
+              <>
+                <p>이 글과 첨부 사진을 모두 지울까요? 되돌릴 수 없어요.</p>
+                <div className={styles.dangerBtns}>
+                  <button type="button" className="btn ghost sm" onClick={() => setAsking(false)} disabled={busy}>
+                    취소
+                  </button>
+                  <button type="button" className="btn dark sm" onClick={remove} disabled={busy}>
+                    {busy ? "지우는 중…" : "삭제하기"}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button type="button" className={styles.dangerLink} onClick={() => setAsking(true)} disabled={busy}>
+                이 글 삭제하기
+              </button>
+            )}
           </div>
         )}
 
