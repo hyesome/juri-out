@@ -26,21 +26,27 @@ HANGUL = re.compile(r"^[가-힣]{1,8}$")
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def load_vectors(path: str):
+def load_vectors(path: str, must: set[str]):
+    """빈도 상위 VOCAB 개 한글 단어 + 정답 단어(빈도가 낮아도 끝까지 찾아서 포함)"""
     opener = gzip.open if path.endswith(".gz") else open
     words, vecs = [], []
+    missing = set(must)
     with opener(path, "rt", encoding="utf-8") as f:
         next(f)  # 헤더
         for line in f:
-            parts = line.rstrip().split(" ")
-            w = unicodedata.normalize("NFC", parts[0])
+            w = unicodedata.normalize("NFC", line[: line.find(" ")])
+            full = len(words) >= VOCAB
+            if full and w not in missing:
+                if not missing:
+                    break
+                continue
             if not HANGUL.match(w) or w in seen:
                 continue
+            parts = line.rstrip().split(" ")
             seen.add(w)
+            missing.discard(w)
             words.append(w)
             vecs.append(np.asarray(parts[1:], dtype=np.float32))
-            if len(words) >= VOCAB:
-                break
     m = np.vstack(vecs)
     m /= np.linalg.norm(m, axis=1, keepdims=True)
     return words, m
@@ -53,13 +59,13 @@ def main():
     if len(sys.argv) < 2:
         print(__doc__)
         sys.exit(1)
-    words, m = load_vectors(sys.argv[1])
-    index = {w: i for i, w in enumerate(words)}
     answers = [
         unicodedata.normalize("NFC", l.strip())
         for l in (ROOT / "scripts" / "semantle-answers.txt").read_text(encoding="utf-8").splitlines()
         if l.strip() and not l.startswith("#")
     ]
+    words, m = load_vectors(sys.argv[1], set(answers))
+    index = {w: i for i, w in enumerate(words)}
     out_dir = ROOT / "data" / "semantle"
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.json"):
@@ -75,7 +81,7 @@ def main():
         rank = {words[i]: r + 1 for r, i in enumerate(order[:TOP_RANK])}
         data = {
             "answer": ans,
-            "top": [round(float(sims[order[k]]) * 100, 2) for k in (0, 9, TOP_RANK - 1)],
+            "top": [round(float(sims[order[min(k, len(order) - 1)]]) * 100, 2) for k in (0, 9, TOP_RANK - 1)],
             "words": {w: [round(float(sims[i]) * 100, 2), rank.get(w, 0)] for w, i in index.items() if w != ans},
         }
         n += 1
