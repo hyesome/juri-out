@@ -44,7 +44,7 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
         <footer className={styles.signer}>
           <span className="muted">{date}</span>
           <span>
-            촉구인 <b className="display" style={{ fontSize: 24 }}>{sig.name}</b>
+            <b className="display" style={{ fontSize: 24 }}>{sig.name}</b> 님
           </span>
         </footer>
         {(hasPassword || mine) && <OwnerActions id={sig.id} needsPassword={hasPassword} />}

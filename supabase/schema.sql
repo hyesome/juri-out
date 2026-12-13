@@ -23,6 +23,16 @@ create table if not exists public.devices (
 );
 alter table public.devices enable row level security;
 
+-- 얼굴 조각의 한글 이름 (저장소 파일 이름은 로마자: eyes/honggildong--1a2b3c4d.png)
+create table if not exists public.face_parts (
+  path text primary key,
+  kind text not null check (kind in ('eyes', 'nose', 'mouth')),
+  name text not null check (char_length(name) between 1 and 20),
+  device_id text not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.face_parts enable row level security;
+
 -- 관리자용 (SQL Editor 에서): 같은 기기에서 쓴 촉구문 묶어 보기
 drop view if exists public.signature_authors;
 create or replace view public.signature_authors with (security_invoker = true) as
@@ -46,6 +56,14 @@ create index if not exists signature_photos_signature_id_idx on public.signature
 -- RLS를 켜고 정책을 만들지 않으면 브라우저용 anon 키로는 아무것도 읽을 수 없습니다.
 alter table public.signatures enable row level security;
 alter table public.signature_photos enable row level security;
+
+-- 새 Supabase 프로젝트는 SQL로 만든 테이블을 API 역할에 자동으로 열어주지 않습니다.
+-- 서버(service_role)에만 권한을 줍니다. anon(브라우저 키)에는 주지 않습니다.
+grant usage on schema public to service_role;
+grant select, insert, update, delete
+  on public.signatures, public.signature_photos, public.devices
+  to service_role;
+grant usage, select on all sequences in schema public to service_role;
 
 -- 비공개 저장소 버킷 (사진은 서명된 임시 링크로만 보여 줍니다)
 insert into storage.buckets (id, name, public)

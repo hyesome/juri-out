@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { deviceId, isAdminCode } from "@/lib/device-server";
+import { deviceId } from "@/lib/device-server";
 import { db, FACE_BUCKET, signUrls } from "@/lib/supabase";
-import type { FaceLayout, FaceParts, Part } from "@/lib/face";
+import type { FaceParts, Part } from "@/lib/face";
+import { romanize } from "@/lib/romanize";
+import { BASE_LAYOUT, BASE_URL } from "@/lib/face-base";
 
 export const dynamic = "force-dynamic";
 
@@ -13,49 +15,39 @@ function safeDecode(s: string): string {
   }
 }
 
-// face-parts 버킷 구조: base/*, eyes/*, nose/*, mouth/* (파일 이름 = 조각 주인 이름)
+// face-parts 버킷 구조: eyes/*, nose/*, mouth/* (바탕은 레포의 public/face/base.png)
+// 파일 이름 = 로마자 이름--기기 (예: eyes/honggildong--1a2b3c4d.png). 한글 이름은 face_parts 표에 있음
 async function listFolder(folder: string): Promise<Part[]> {
   const { data } = await db().storage.from(FACE_BUCKET).list(folder, { limit: 200, sortBy: { column: "name", order: "asc" } });
   const files = (data ?? []).filter((f) => f.id && !f.name.startsWith(".") && !f.name.endsWith(".json"));
   const paths = files.map((f) => `${folder}/${f.name}`);
-  const urls = await signUrls(FACE_BUCKET, paths);
+  const [urls, names] = await Promise.all([signUrls(FACE_BUCKET, paths), partNames(paths)]);
   return files
-    .map((f, i) => ({ url: urls[paths[i]], name: safeDecode(f.name.replace(/\.[^.]+$/, "").replace(/--[0-9a-f]{8}$/, "")) }))
+    .map((f, i) => ({ url: urls[paths[i]], name: names[paths[i]] ?? safeDecode(f.name.replace(/\.[^.]+$/, "").replace(/--[0-9a-f]{8}$/, "")) }))
     .filter((p) => p.url);
 }
 
-// 가장 최근 바탕 얼굴의 칸 위치 (base/base-<시각>.json)
-async function baseLayout(): Promise<FaceLayout | null> {
-  const { data } = await db().storage.from(FACE_BUCKET).list("base", { limit: 200, sortBy: { column: "name", order: "asc" } });
-  const pngs = (data ?? []).filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name));
-  const latest = pngs.at(-1);
-  if (!latest) return null;
-  const json = latest.name.replace(/\.[^.]+$/, ".json");
-  if (!(data ?? []).some((f) => f.name === json)) return null;
-  const { data: blob } = await db().storage.from(FACE_BUCKET).download(`base/${json}`);
-  try {
-    return blob ? (JSON.parse(await blob.text()) as FaceLayout) : null;
-  } catch {
-    return null;
-  }
+async function partNames(paths: string[]): Promise<Record<string, string>> {
+  if (!paths.length) return {};
+  const { data } = await db().from("face_parts").select("path, name").in("path", paths);
+  return Object.fromEntries((data ?? []).map((r) => [r.path, r.name]));
 }
 
 export async function GET() {
   try {
-    const [base, eyes, nose, mouth] = await Promise.all(["base", "eyes", "nose", "mouth"].map(listFolder));
-    const body: FaceParts = { base: base.at(-1)?.url ?? null, layout: await baseLayout(), eyes, nose, mouth };
+    const [eyes, nose, mouth] = await Promise.all(["eyes", "nose", "mouth"].map(listFolder));
+    const body: FaceParts = { base: BASE_URL, layout: BASE_LAYOUT, eyes, nose, mouth };
     return NextResponse.json(body);
   } catch {
-    return NextResponse.json({ base: null, eyes: [], nose: [], mouth: [] } satisfies FaceParts);
+    return NextResponse.json({ base: BASE_URL, layout: BASE_LAYOUT, eyes: [], nose: [], mouth: [] } satisfies FaceParts);
   }
 }
 
-const KINDS = ["base", "face", "eyes", "nose", "mouth"] as const;
-const FOLDER: Record<(typeof KINDS)[number], string> = { base: "base", face: "faces", eyes: "eyes", nose: "nose", mouth: "mouth" };
+const KINDS = ["eyes", "nose", "mouth"] as const;
 const MAX_BYTES = 3 * 1024 * 1024;
 
-// 얼굴 조각 등록. 로그인 없이, 기기별 익명 ID 로 한 기기당 한 세트. 게임 바탕(base)은 관리자 코드(ADMIN_CODE)가 있어야 함.
-// 참가자의 지운 얼굴형(face)은 faces/ 에 저장만 하고 게임에는 쓰지 않습니다.
+// 얼굴 조각 등록. 로그인 없이, 기기별 익명 ID 로 한 기기당 한 세트. 체크한 눈·코·입만 올라옴.
+// 얼굴형(게임 바탕)은 서주리 회장 사진 하나로 고정이라 여기서 받지 않습니다 (scripts/upload-face.mjs 로만 올림).
 export async function POST(request: Request) {
   const device = await deviceId();
   if (!device) return NextResponse.json({ error: "페이지를 새로 고친 뒤 다시 시도해 주세요." }, { status: 400 });
@@ -63,43 +55,27 @@ export async function POST(request: Request) {
   if (!form) return NextResponse.json({ error: "잘못된 요청입니다." }, { status: 400 });
   if (form.get("consent") !== "yes") return NextResponse.json({ error: "사진 사용 동의가 필요해요." }, { status: 400 });
 
-  const admin = isAdminCode(form.get("adminCode"));
   const name = String(form.get("name") ?? "").trim().slice(0, 20);
   if (!name) return NextResponse.json({ error: "조각 이름을 적어 주세요." }, { status: 400 });
   const uploads: { kind: (typeof KINDS)[number]; file: File }[] = [];
   for (const kind of KINDS) {
     const f = form.get(kind);
     if (!(f instanceof File)) continue;
-    if (kind === "base" && !admin) return NextResponse.json({ error: "관리자 코드가 맞지 않아요." }, { status: 403 });
     if (f.type !== "image/png" || f.size > MAX_BYTES) return NextResponse.json({ error: "PNG 3MB 이하만 올릴 수 있어요." }, { status: 400 });
     uploads.push({ kind, file: f });
   }
-  if (!uploads.length) return NextResponse.json({ error: "올릴 조각이 없어요." }, { status: 400 });
+  if (!uploads.length) return NextResponse.json({ error: "올릴 조각을 하나 이상 골라 주세요." }, { status: 400 });
 
-  const enc = encodeURIComponent(name).replace(/%/g, "@");
-  const stamp = Date.now();
-  const layoutRaw = String(form.get("layout") ?? "");
+  // 대시보드에서 바로 알아보게 로마자 이름으로 저장 (저장소 파일 이름엔 한글을 못 씀)
+  const slug = romanize(name);
+  const dev = device.replace(/-/g, "").slice(0, 8);
   const saved: string[] = [];
   for (const { kind, file } of uploads) {
-    const key = kind === "base" ? `base/base-${stamp}.png` : `${FOLDER[kind]}/${enc}--${device.replace(/-/g, "").slice(0, 8)}.png`;
+    const key = `${kind}/${slug}--${dev}.png`;
     const { error } = await db().storage.from(FACE_BUCKET).upload(key, file, { contentType: "image/png", upsert: true });
-    if (!error) saved.push(kind);
+    if (error) continue;
+    saved.push(kind);
+    await db().from("face_parts").upsert({ path: key, kind, name, device_id: device, updated_at: new Date().toISOString() });
   }
-  // 바탕 얼굴의 칸 위치도 같이 저장
-  if (saved.includes("base") && layoutRaw) {
-    try {
-      const layout = JSON.parse(layoutRaw) as FaceLayout;
-      const ok = (["eyes", "nose", "mouth"] as const).every((k) =>
-        ["left", "top", "width", "height"].every((f) => typeof layout[k]?.[f as keyof FaceLayout["eyes"]] === "number"),
-      );
-      if (ok) {
-        await db()
-          .storage.from(FACE_BUCKET)
-          .upload(`base/base-${stamp}.json`, new Blob([JSON.stringify(layout)], { type: "application/json" }), { contentType: "application/json", upsert: true });
-      }
-    } catch {
-      // 칸 정보가 없으면 기본 칸을 씀
-    }
-  }
-  return NextResponse.json({ saved, admin });
+  return NextResponse.json({ saved });
 }

@@ -95,12 +95,6 @@ export default function Semantle() {
     addGuess(d);
   }
 
-  async function giveUp() {
-    const d = await post({ giveUp: true });
-    setAnswer(d.answer);
-    setMsg(`오늘의 정답은 ‘${d.answer}’ 였어요.`);
-  }
-
   const sorted = [...guesses].sort((a, b) => b.similarity - a.similarity);
 
   return (
@@ -166,9 +160,8 @@ export default function Semantle() {
               </table>
             </div>
             {answer && !solved && <p className={styles.answer}>정답: {answer}</p>}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 16 }}>
+            <div style={{ marginTop: 16 }}>
               <button className="btn ghost sm" onClick={hint} disabled={!info?.ready || solved || !!answer}>힌트 보기</button>
-              <button className="btn dark sm" onClick={giveUp} disabled={!info?.ready || solved || !!answer}>포기하고 정답 보기</button>
             </div>
           </>
         )}
