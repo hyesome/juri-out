@@ -18,9 +18,9 @@ export type Piece = {
 export const PIECES: Piece[] = [
   { key: "browL", label: "왼눈썹", hint: "왼쪽 눈썹을", src: "/face/parts/browL.png", w: 224, h: 64, x: 200, y: 446, z: 2 },
   { key: "browR", label: "오른눈썹", hint: "오른쪽 눈썹을", src: "/face/parts/browR.png", w: 224, h: 64, x: 484, y: 446, z: 2 },
-  { key: "eyeL", label: "왼눈", hint: "왼쪽 눈을", src: "/face/parts/eyeL.png", w: 194, h: 74, x: 223, y: 520, z: 3 },
-  { key: "eyeR", label: "오른눈", hint: "오른쪽 눈을", src: "/face/parts/eyeR.png", w: 194, h: 74, x: 483, y: 520, z: 3 },
-  { key: "nose", label: "코", hint: "코를", src: "/face/parts/nose.png", w: 180, h: 190, x: 365, y: 570, z: 1 },
+  { key: "eyeL", label: "왼눈", hint: "왼쪽 눈을", src: "/face/parts/eyeL.png", w: 194, h: 104, x: 223, y: 520, z: 3 },
+  { key: "eyeR", label: "오른눈", hint: "오른쪽 눈을", src: "/face/parts/eyeR.png", w: 194, h: 104, x: 483, y: 520, z: 3 },
+  { key: "nose", label: "코", hint: "코를", src: "/face/parts/nose.png", w: 180, h: 255, x: 365, y: 505, z: 1 },
   { key: "mouth", label: "입", hint: "입을", src: "/face/parts/mouth.png", w: 230, h: 120, x: 335, y: 765, z: 1 },
 ];
 
