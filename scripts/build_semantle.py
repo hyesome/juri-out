@@ -77,12 +77,14 @@ def main():
             continue
         sims = m @ m[index[ans]]
         order = np.argsort(-sims)
-        order = [i for i in order if words[i] != ans]
+        # 정답 그 자체와, 정답에 조사·어미만 붙은 형태(혁명이, 혁명의 …)는 뺀다
+        skip = lambda w: w.startswith(ans)
+        order = [i for i in order if not skip(words[i])]
         rank = {words[i]: r + 1 for r, i in enumerate(order[:TOP_RANK])}
         data = {
             "answer": ans,
             "top": [round(float(sims[order[min(k, len(order) - 1)]]) * 100, 2) for k in (0, 9, TOP_RANK - 1)],
-            "words": {w: [round(float(sims[i]) * 100, 2), rank.get(w, 0)] for w, i in index.items() if w != ans},
+            "words": {w: [round(float(sims[i]) * 100, 2), rank.get(w, 0)] for w, i in index.items() if not skip(w)},
         }
         n += 1
         (out_dir / f"{n:03d}.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
