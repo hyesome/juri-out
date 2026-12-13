@@ -122,7 +122,8 @@ export default function FaceGame() {
     if (nextReel < 0) return;
     const reel = reels.current[nextReel];
     if (reel.stopping) return;
-    const target = Math.ceil(reel.offset) + 1;
+    // 멈춤 순간 오른쪽에서 들어오던 조각에서 정확히 멈춤 (칸 경계에 딱 맞춤)
+    const target = Math.ceil(reel.offset);
     reel.stopping = { from: reel.offset, to: target, t0: performance.now() };
     setResults((r) => [...r]); // 버튼 상태 갱신
   }
