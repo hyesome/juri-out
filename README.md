@@ -83,18 +83,28 @@ update signature_photos set hidden = true where id = 34;    -- 사진 한 장만
 
 ### 얘야 얼굴이 왜그러니
 
-사진은 레포에 넣지 않고 Supabase 비공개 버킷 `face-parts` 에 올립니다.
+사진은 레포에 넣지 않고 Supabase 비공개 버킷 `face-parts` 에 저장합니다.
+
+**얼굴 조각 만들기** `/games/face/make`
+- 정면 사진 한 장을 고르면 얼굴형 / 눈 / 코 / 입을 자동으로 잘라 줍니다.
+  - 얼굴형: 눈·코·입을 지우고 그 자리를 **투명하게** 뚫은 바탕. 게임에서는 피부색 → 룰렛 조각 → 얼굴형 순서로 겹쳐, 조각이 구멍 아래에서 돌아갑니다.
+  - 눈: 얼굴 폭 전체 띠. 코·입: 슬롯 비율의 타원.
+- 고개가 기울어진 사진은 두 눈이 수평이 되게 돌려서 자르고, 옆으로 돌아간 사진(코가 얼굴 가운데에서 8% 넘게 벗어남)은 받지 않습니다.
+- 얼굴 인식은 MediaPipe Face Landmarker 로 **브라우저 안에서만** 하고, 원본 사진은 서버로 보내지 않습니다. 잘라 낸 조각만 올라갑니다.
+- 등록하려면 구글 로그인과 사용 동의 체크가 필요합니다. 한 사람당 한 세트이고, 다시 올리면 덮어씁니다.
+- 참가자의 얼굴형은 `faces/` 에 저장만 하고 게임 바탕으로는 쓰지 않습니다.
+- **바탕 얼굴(회장님 얼굴형)은 관리자만** 바꿀 수 있습니다. 환경 변수 `ADMIN_EMAILS` 에 관리자 구글 이메일을 넣고, 그 계정으로 로그인하면 '게임 바탕으로 쓰기' 체크가 보입니다.
+- wasm 과 모델 파일은 `npm install` 때 `scripts/copy-mediapipe.mjs` 가 `public/mediapipe/` 로 준비합니다 (깃에는 안 올라감).
+
+터미널로 직접 올리고 싶다면:
 
 ```bash
-node --env-file=.env.local scripts/upload-face.mjs base  ./회장정면.jpg        # 바탕 얼굴 (3:4 정면)
-node --env-file=.env.local scripts/upload-face.mjs eyes  ./눈.png  "홍길동"     # 눈 조각
-node --env-file=.env.local scripts/upload-face.mjs nose  ./코.png  "홍길동"
-node --env-file=.env.local scripts/upload-face.mjs mouth ./입.png  "홍길동"
+node --env-file=.env.local scripts/upload-face.mjs base  ./바탕.png
+node --env-file=.env.local scripts/upload-face.mjs eyes  ./눈.png  "홍길동"
 ```
 
-- 바탕 사진에서 눈·코·입이 놓이는 자리는 `lib/face.ts` 의 `FACE_LAYOUT` 비율로 조정합니다.
-- 조각을 아직 안 올렸으면 그림 조각(샘플)으로 게임이 돌아갑니다.
-- 다른 사람 얼굴 조각은 본인 동의를 받은 사진만 올려 주세요.
+- 바탕 위 눈·코·입 자리는 `lib/face.ts` 의 `FACE_LAYOUT` 비율이고, 조각 만들기가 이 자리에 맞춰 바탕을 자릅니다.
+- 조각이 아직 없으면 그림 조각(샘플)으로 게임이 돌아갑니다.
 
 ### 서맨틀
 

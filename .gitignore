@@ -11,3 +11,4 @@ next-env.d.ts
 scripts/*.vec
 scripts/*.vec.gz
 scripts/*.bin
+public/mediapipe/
