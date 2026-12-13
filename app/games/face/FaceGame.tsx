@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FACE_LAYOUT, PART_LABEL, SAMPLE_PARTS, type FaceParts, type Part, type PartKind } from "@/lib/face";
-import { matchTone, type RGB } from "@/lib/tone";
+import { labToRgb, matchTone, regionStats, type SkinStats } from "@/lib/tone";
 import styles from "./face.module.css";
 
 const KINDS: PartKind[] = ["eyes", "nose", "mouth"];
@@ -27,8 +27,8 @@ export default function FaceGame() {
   const [phase, setPhase] = useState<"play" | "result">("play");
   const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
   const [notice, setNotice] = useState("");
-  const [skinRgb, setSkinRgb] = useState<RGB | null>(null);
-  const skin = skinRgb ? `rgb(${skinRgb.join(", ")})` : "#f1d2bd";
+  const [skinStats, setSkinStats] = useState<SkinStats | null>(null);
+  const skin = skinStats ? `rgb(${labToRgb(...skinStats.mean).join(", ")})` : "#f1d2bd";
   const [toned, setToned] = useState<Record<string, string>>({});
   const reels = useRef<Reel[]>(KINDS.map(() => ({ offset: Math.random() * 10, stopping: null, result: null })));
   const strips = useRef<(HTMLDivElement | null)[]>([]);
@@ -57,32 +57,31 @@ export default function FaceGame() {
         c.height = img.height;
         const ctx = c.getContext("2d")!;
         ctx.drawImage(img, 0, 0);
-        // 양 볼(코 구멍 옆, 눈 구멍 아래)의 평균색
-        const px = (x: number, y: number) => ctx.getImageData(Math.round(img.width * x) - 4, Math.round(img.height * y) - 4, 8, 8).data;
-        const all = [...px(0.3, 0.625), ...px(0.7, 0.625)];
-        const avg = [0, 1, 2].map((k) => {
-          let sum = 0;
-          let n = 0;
-          for (let i = k; i < all.length; i += 4) if (all[i - k + 3] > 200) (sum += all[i]), n++;
-          return n ? Math.round(sum / n) : 220;
-        });
-        setSkinRgb(avg as RGB);
+        // 구멍 밖 양 볼(눈 칸 아래, 코 칸 옆)의 피부 통계
+        const L = FACE_LAYOUT;
+        const y0 = L.eyes.top + L.eyes.height + 0.015;
+        const y1 = L.mouth.top - 0.01;
+        const stats = regionStats(ctx, img.width, img.height, [
+          [L.eyes.left + 0.04, y0, L.nose.left - 0.02, y1],
+          [L.nose.left + L.nose.width + 0.02, y0, L.eyes.left + L.eyes.width - 0.04, y1],
+        ]);
+        if (stats) setSkinStats(stats);
       })
       .catch(() => {});
   }, [parts?.base]);
 
   // 조각 피부톤을 바탕 피부색에 맞춤
   useEffect(() => {
-    if (!parts || !skinRgb) return;
+    if (!parts || !skinStats) return;
     let alive = true;
     const urls = KINDS.flatMap((k) => parts[k].map((p) => p.url));
-    Promise.all(urls.map(async (u) => [u, await matchTone(u, skinRgb)] as const)).then((pairs) => {
+    Promise.all(urls.map(async (u) => [u, await matchTone(u, skinStats)] as const)).then((pairs) => {
       if (alive) setToned(Object.fromEntries(pairs));
     });
     return () => {
       alive = false;
     };
-  }, [parts, skinRgb]);
+  }, [parts, skinStats]);
   const tone = (url: string) => toned[url] ?? url;
 
   // 릴 애니메이션: offset 단위는 '칸'

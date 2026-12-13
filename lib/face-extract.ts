@@ -6,7 +6,7 @@
  * 얼굴 인식: MediaPipe Face Landmarker (Apache-2.0)
  */
 import type { FaceLandmarker } from "@mediapipe/tasks-vision";
-import { FACE_LAYOUT, type PartKind } from "./face";
+import { FACE_FRAME, FACE_LAYOUT, FACE_UNITS, type PartKind } from "./face";
 
 type Pt = { x: number; y: number };
 
@@ -110,10 +110,46 @@ function sampleSkin(src: HTMLCanvasElement, pts: Pt[]): string {
   return `rgb(${med(0)}, ${med(1)}, ${med(2)})`;
 }
 
-const EYE_ASPECT = (FACE_LAYOUT.eyes.width * 3) / 4 / FACE_LAYOUT.eyes.height; // 눈 슬롯 가로:세로
+type Rect = { x: number; y: number; w: number; h: number };
+const OUT_W = 900; // 바탕 가로 픽셀. 조각도 같은 배율로 저장
+const OUT_H = 1200;
+
+/** 얼굴 폭 단위 칸 → 원본 사진 픽셀 사각형 */
+function unitRect(kind: PartKind, face: { left: number; width: number; eyeY: number }): Rect {
+  const u = FACE_UNITS[kind];
+  return { x: face.left + u.x0 * face.width, y: face.eyeY + u.y0 * face.width, w: (u.x1 - u.x0) * face.width, h: (u.y1 - u.y0) * face.width };
+}
+
+/**
+ * 조각 자르기: 칸 사각형 그대로(얼굴 윤곽 밖은 투명), 가장자리는 부드럽게.
+ * 눈은 가운데 콧대 칸을 비움. 슬롯과 같은 비율·배율로 저장.
+ */
+async function cutCell(src: HTMLCanvasElement, kind: PartKind, face: { left: number; width: number; eyeY: number }, oval: Pt[], feather: number) {
+  const r = unitRect(kind, face);
+  const mask = canvas(src.width, src.height);
+  const m = mask.getContext("2d")!;
+  m.fillStyle = "#000";
+  const inset = feather * 0.6;
+  m.beginPath();
+  m.roundRect(r.x + inset, r.y + inset, r.w - inset * 2, r.h - inset * 2, feather * 2);
+  m.fill();
+  if (kind === "eyes") {
+    const n = unitRect("nose", face);
+    m.globalCompositeOperation = "destination-out";
+    m.fillRect(n.x + inset, r.y - 1, n.w - inset * 2, r.h + 2);
+  }
+  m.globalCompositeOperation = "destination-in";
+  path(m, [oval]);
+  m.fill();
+  const cut = applyMask(src, mask, r, feather);
+  const L = FACE_LAYOUT[kind];
+  const out = canvas(L.width * OUT_W, L.height * OUT_H);
+  out.getContext("2d")!.drawImage(cut, 0, 0, out.width, out.height);
+  return toBlob(out);
+}
 
 /** 마스크 캔버스(불투명=남길 곳)를 부드럽게 해서 src 를 잘라 냄 */
-function applyMask(src: HTMLCanvasElement, mask: HTMLCanvasElement, rect: { x: number; y: number; w: number; h: number }, feather: number) {
+function applyMask(src: HTMLCanvasElement, mask: HTMLCanvasElement, rect: Rect, feather: number) {
   const out = canvas(rect.w, rect.h);
   const ctx = out.getContext("2d")!;
   ctx.filter = `blur(${feather}px)`;
@@ -124,42 +160,11 @@ function applyMask(src: HTMLCanvasElement, mask: HTMLCanvasElement, rect: { x: n
   return out;
 }
 
-/** 코·입 조각: 슬롯과 같은 비율의 타원으로 잘라 바탕 구멍을 빈틈없이 덮음 */
-async function cutEllipse(src: HTMLCanvasElement, kind: "nose" | "mouth", poly: Pt[], oval: Pt[], feather: number) {
-  const b = bbox([poly]);
-  const aspect = (FACE_LAYOUT[kind].width * 3) / 4 / FACE_LAYOUT[kind].height;
-  const w = Math.max(b.w * 1.35, b.h * 1.35 * aspect);
-  const h = w / aspect;
-  const rect = { x: b.cx - w / 2, y: b.cy - h / 2, w, h };
-  const mask = canvas(src.width, src.height);
-  const m = mask.getContext("2d")!;
-  m.fillStyle = "#000";
-  m.beginPath();
-  m.ellipse(b.cx, b.cy, w / 2 - feather, h / 2 - feather, 0, 0, Math.PI * 2);
-  m.fill();
-  m.globalCompositeOperation = "destination-in";
-  path(m, [oval]);
-  m.fill();
-  return toBlob(applyMask(src, mask, rect, feather));
-}
-
-/** 눈 조각: 얼굴 폭 전체 띠 (얼굴 윤곽 밖은 투명) */
-async function cutEyeBand(src: HTMLCanvasElement, band: { x: number; y: number; w: number; h: number }, oval: Pt[], feather: number) {
-  const mask = canvas(src.width, src.height);
-  const m = mask.getContext("2d")!;
-  m.fillStyle = "#000";
-  m.fillRect(band.x, band.y, band.w, band.h);
-  m.globalCompositeOperation = "destination-in";
-  path(m, [oval]);
-  m.fill();
-  return toBlob(applyMask(src, mask, band, feather));
-}
-
 /**
  * 얼굴형 바탕
  * 1) 눈·코·입을 피부색으로 덮어 지우고
- * 2) 얼굴 폭이 눈 슬롯 폭과 같도록 3:4 로 자른 뒤
- * 3) 눈·코·입 슬롯 자리를 투명하게 뚫음 (게임에서 조각이 이 구멍 아래로 보임)
+ * 2) 얼굴 폭·눈 높이가 FACE_FRAME 에 오도록 3:4 로 자른 뒤
+ * 3) 눈·코·입 칸 자리를 투명하게 뚫음 (게임에서 조각이 이 구멍 아래로 보임)
  */
 async function makeBase(
   src: HTMLCanvasElement,
@@ -184,46 +189,32 @@ async function makeBase(
   }
   ctx.filter = "none";
 
-  const L = FACE_LAYOUT;
-  const W = face.width / L.eyes.width;
+  const W = face.width / FACE_FRAME.width;
   const H = (W * 4) / 3;
-  const left = face.left - L.eyes.left * W;
-  const top = face.eyeY - (L.eyes.top + L.eyes.height / 2) * H;
-  const outW = 900;
-  const outH = 1200;
-  const sx = outW / W;
-  const sy = outH / H;
-  const out = canvas(outW, outH);
+  const left = face.left - FACE_FRAME.left * W;
+  const top = face.eyeY - FACE_FRAME.eyeY * H;
+  const sx = OUT_W / W;
+  const out = canvas(OUT_W, OUT_H);
   const octx = out.getContext("2d")!;
   octx.fillStyle = color;
-  octx.fillRect(0, 0, outW, outH);
-  octx.drawImage(work, left, top, W, H, 0, 0, outW, outH);
+  octx.fillRect(0, 0, OUT_W, OUT_H);
+  octx.drawImage(work, left, top, W, H, 0, 0, OUT_W, OUT_H);
 
-  // 구멍 마스크
-  const hole = canvas(outW, outH);
+  // 구멍: 세 칸을 조금 안쪽으로, 얼굴 윤곽 안에서만
+  const hole = canvas(OUT_W, OUT_H);
   const h = hole.getContext("2d")!;
-  h.fillStyle = "#000";
-  const r = (k: PartKind, shrink: number) => {
-    const s = L[k];
-    const w = s.width * outW * shrink;
-    const hh = s.height * outH * shrink;
-    return { cx: (s.left + s.width / 2) * outW, cy: (s.top + s.height / 2) * outH, w, h: hh };
-  };
-  // 눈: 얼굴 윤곽 안쪽만
-  h.save();
-  path(h, [oval.map((p) => ({ x: (p.x - left) * sx, y: (p.y - top) * sy }))]);
+  path(h, [oval.map((p) => ({ x: (p.x - left) * sx, y: (p.y - top) * sx }))]);
   h.clip();
-  const e = r("eyes", 0.9);
-  h.fillRect(0, e.cy - e.h / 2, outW, e.h);
-  h.restore();
-  for (const k of ["nose", "mouth"] as const) {
-    const b = r(k, 0.85);
+  h.fillStyle = "#000";
+  const inset = OUT_W / 70;
+  for (const k of kinds) {
+    const L = FACE_LAYOUT[k];
     h.beginPath();
-    h.ellipse(b.cx, b.cy, b.w / 2, b.h / 2, 0, 0, Math.PI * 2);
+    h.roundRect(L.left * OUT_W + inset, L.top * OUT_H + inset, L.width * OUT_W - inset * 2, L.height * OUT_H - inset * 2, inset);
     h.fill();
   }
   octx.globalCompositeOperation = "destination-out";
-  octx.filter = `blur(${Math.round(outW / 120)}px)`;
+  octx.filter = `blur(${Math.round(OUT_W / 150)}px)`;
   octx.drawImage(hole, 0, 0);
   return { base: await toBlob(out), color };
 }
@@ -272,15 +263,14 @@ export async function extractFace(file: File): Promise<Extracted> {
   };
   const oval = P(IDX.oval);
   const feather = Math.max(2, faceW / 90);
-  const eyeY = bbox(parts.eyes).cy;
-  const bandH = faceW / EYE_ASPECT;
-  const band = { x: cheekL.x, y: eyeY - bandH / 2, w: faceW, h: bandH };
+  const [er, el] = P([33, 263]);
+  const faceBox = { left: cheekL.x, width: faceW, eyeY: (er.y + el.y) / 2 };
 
   const [eyes, nose, mouth, made] = await Promise.all([
-    cutEyeBand(src, band, oval, feather),
-    cutEllipse(src, "nose", hull(P(IDX.nose)), oval, feather),
-    cutEllipse(src, "mouth", hull(P(IDX.mouth)), oval, feather),
-    makeBase(src, parts, P(IDX.skin), oval, { left: cheekL.x, width: faceW, eyeY }, feather * 1.5),
+    cutCell(src, "eyes", faceBox, oval, feather),
+    cutCell(src, "nose", faceBox, oval, feather),
+    cutCell(src, "mouth", faceBox, oval, feather),
+    makeBase(src, parts, P(IDX.skin), oval, faceBox, feather * 1.5),
   ]);
   return { base: made.base, eyes, nose, mouth, skin: made.color, yaw };
 }
