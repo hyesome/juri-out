@@ -20,6 +20,8 @@ from pathlib import Path
 
 import numpy as np
 
+from semantle_skip import make_skip
+
 VOCAB = 30000  # 빈도 상위 몇 개 단어까지 사전으로 쓸지
 TOP_RANK = 1000
 HANGUL = re.compile(r"^[가-힣]{1,8}$")
@@ -77,8 +79,8 @@ def main():
             continue
         sims = m @ m[index[ans]]
         order = np.argsort(-sims)
-        # 정답 그 자체와, 정답에 조사·어미만 붙은 형태(혁명이, 혁명의 …)는 뺀다
-        skip = lambda w: w.startswith(ans)
+        # 정답 그 자체, 조사만 붙은 형태(혁명의), 동사 활용형(쏘는, 쏜)은 뺀다
+        skip = make_skip(ans)
         order = [i for i in order if not skip(words[i])]
         rank = {words[i]: r + 1 for r, i in enumerate(order[:TOP_RANK])}
         data = {
