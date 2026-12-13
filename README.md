@@ -18,18 +18,50 @@
 
 ## 처음 한 번 설정하기
 
-1. **Supabase** (https://supabase.com) 에서 새 프로젝트를 만듭니다 (Free).
-2. 대시보드 **SQL Editor** 에 `supabase/schema.sql` 내용을 붙여 넣고 실행합니다. 테이블 2개와 비공개 버킷 `photos`, `face-parts` 가 만들어집니다.
-3. **Project Settings → API** 에서 Project URL 과 `service_role` 키를 복사해 `.env.local` 을 만듭니다.
+### 1. Supabase
+1. 대시보드 **SQL Editor** 에 `supabase/schema.sql` 내용을 붙여 넣고 실행합니다. 테이블과 비공개 버킷 `photos`, `face-parts` 가 만들어집니다 (여러 번 실행해도 안전).
+2. **Project Settings → API Keys** 에서 publishable(anon) 키와 secret(service_role) 키를 확인합니다.
+3. 로컬 개발용 `.env.local`:
    ```bash
    cp .env.example .env.local   # 값 채우기
    npm install
    npm run dev                  # http://localhost:3000
    ```
-4. **Vercel** (https://vercel.com) 에서 이 레포를 Import 하고, Environment Variables 에 `.env.local` 과 같은 값을 넣고 배포합니다.
-5. (권장) GitHub 레포 **Settings → Secrets and variables → Actions** 에 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` 를 넣으면 `.github/workflows/keepalive.yml` 이 3일마다 Supabase 를 깨워 둡니다 (무료 플랜은 1주일 미사용 시 일시정지).
 
-> `service_role` 키는 서버 코드(`lib/supabase.ts`)에서만 씁니다. 브라우저 코드나 깃에 절대 넣지 마세요.
+> `SUPABASE_SERVICE_ROLE_KEY` 는 서버 코드에서만 씁니다. 브라우저 코드나 깃, 채팅에 절대 붙이지 마세요.
+
+### 2. 구글 로그인 (촉구문 작성자 확인)
+서명부는 누구나 볼 수 있고, **서명할 때만** 구글 로그인이 필요합니다. 서명부에는 직접 적은 서명인 이름만 보이고 이메일은 공개되지 않습니다.
+
+1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → 프로젝트 만들기 → **OAuth 동의 화면** 설정 (외부, 앱 이름 "퇴임 촉구 본부").
+2. **사용자 인증 정보 → OAuth 클라이언트 ID 만들기** → 유형 "웹 애플리케이션".
+   - 승인된 리디렉션 URI: `https://lfhwezkfehafcsudzkxk.supabase.co/auth/v1/callback`
+3. 발급된 클라이언트 ID / 보안 비밀을 Supabase **Authentication → Sign In / Providers → Google** 에 넣고 켭니다.
+4. Supabase **Authentication → URL Configuration**
+   - Site URL: 배포 주소 (예: `https://juri-out.vercel.app`)
+   - Redirect URLs: `https://juri-out.vercel.app/auth/callback`, `http://localhost:3000/auth/callback`, 미리보기용 `https://*-<vercel팀>.vercel.app/auth/callback`
+
+누가 썼는지는 SQL Editor 에서 확인합니다 (관리자만 볼 수 있음):
+```sql
+select * from signature_authors order by created_at desc;
+```
+
+### 3. Vercel + 자동 배포 (GitHub Actions)
+배포는 `.github/workflows/deploy.yml` 이 합니다. PR 을 열면 빌드 검사 + 미리보기 배포(주소를 PR 댓글로), `main` 에 머지하면 운영 배포됩니다. Vercel 자체 Git 연동 배포는 `vercel.json` 에서 꺼 두어 두 번 배포되지 않게 했습니다.
+
+1. 로컬에서 `npx vercel login` → `npx vercel link` (새 프로젝트 만들기). `.vercel/project.json` 에 `orgId`, `projectId` 가 생깁니다.
+2. Vercel 프로젝트 **Settings → Environment Variables** 에 `.env.example` 의 값들을 Production / Preview 모두에 넣습니다.
+3. GitHub 레포 **Settings → Secrets and variables → Actions** 에 추가:
+
+| 이름 | 값 |
+| --- | --- |
+| `VERCEL_TOKEN` | https://vercel.com/account/tokens 에서 발급 |
+| `VERCEL_ORG_ID` | `.vercel/project.json` 의 `orgId` |
+| `VERCEL_PROJECT_ID` | `.vercel/project.json` 의 `projectId` |
+| `SUPABASE_URL` | `https://lfhwezkfehafcsudzkxk.supabase.co` (keep-alive 용) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret 키 (keep-alive 용) |
+
+시크릿이 없으면 배포 단계는 건너뛰고 빌드 검사만 합니다. `keepalive.yml` 은 3일마다 Supabase 를 깨워 둡니다 (무료 플랜은 1주일 미사용 시 일시정지).
 
 ## 개인정보 보호
 
