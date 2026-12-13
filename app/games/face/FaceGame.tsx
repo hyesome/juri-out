@@ -83,7 +83,9 @@ export default function FaceGame() {
 
   const drop = useCallback(() => {
     if (step >= PIECES.length) return;
-    setPlaced((prev) => [...prev, heldRef.current]);
+    // 지금 위치를 먼저 잡아 둠 (setPlaced 콜백은 나중에 실행되어 그때는 이미 START 로 바뀌어 있음)
+    const pos = heldRef.current;
+    setPlaced((prev) => [...prev, pos]);
     heldRef.current = START;
     setHeld(START);
     setStep((s) => s + 1);
@@ -227,17 +229,20 @@ export default function FaceGame() {
               role="application"
               aria-label="조이스틱: 가운데 원을 끌어 조각을 움직여요. 방향키로도 움직일 수 있어요."
               onPointerDown={(e) => {
+                e.preventDefault(); // 글자 선택·커서가 생기지 않게
                 e.currentTarget.setPointerCapture(e.pointerId);
                 moveStick(e);
               }}
-              onPointerMove={(e) => e.buttons && moveStick(e)}
+              onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && moveStick(e)}
               onPointerUp={releaseStick}
               onPointerCancel={releaseStick}
+              onLostPointerCapture={releaseStick}
+              onContextMenu={(e) => e.preventDefault()}
             >
               <span className={styles.ring} />
               <span className={styles.knob} style={{ transform: `translate(calc(-50% + ${knob.x * KNOB_TRAVEL * 100}cqw), calc(-50% + ${knob.y * KNOB_TRAVEL * 100}cqw))` }} />
             </div>
-            <button type="button" className={styles.drop} onClick={drop}>
+            <button type="button" className={styles.drop} onClick={drop} onMouseDown={(e) => e.preventDefault()}>
               놓기
             </button>
           </div>
