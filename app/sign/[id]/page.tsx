@@ -49,8 +49,8 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
         </footer>
         {(hasPassword || mine) && <OwnerActions id={sig.id} needsPassword={hasPassword} />}
         <nav className={styles.pager}>
-          {prevId ? <Link href={`/sign/${prevId}`} className="btn ghost sm">← 이전</Link> : <span />}
-          {nextId ? <Link href={`/sign/${nextId}`} className="btn ghost sm">다음 →</Link> : <span />}
+          {prevId ? <Link href={`/sign/${prevId}`} className="btn ghost sm">← 이전 촉구문</Link> : <span />}
+          {nextId ? <Link href={`/sign/${nextId}`} className="btn ghost sm">다음 촉구문 →</Link> : <span />}
         </nav>
       </div>
     </main>
