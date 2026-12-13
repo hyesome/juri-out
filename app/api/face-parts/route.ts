@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deviceId, isAdminCode } from "@/lib/device-server";
+import { deviceId } from "@/lib/device-server";
 import { db, FACE_BUCKET, signUrls } from "@/lib/supabase";
 import type { FaceLayout, FaceParts, Part } from "@/lib/face";
 
@@ -50,12 +50,11 @@ export async function GET() {
   }
 }
 
-const KINDS = ["base", "face", "eyes", "nose", "mouth"] as const;
-const FOLDER: Record<(typeof KINDS)[number], string> = { base: "base", face: "faces", eyes: "eyes", nose: "nose", mouth: "mouth" };
+const KINDS = ["eyes", "nose", "mouth"] as const;
 const MAX_BYTES = 3 * 1024 * 1024;
 
-// 얼굴 조각 등록. 로그인 없이, 기기별 익명 ID 로 한 기기당 한 세트. 게임 바탕(base)은 관리자 코드(ADMIN_CODE)가 있어야 함.
-// 참가자의 지운 얼굴형(face)은 faces/ 에 저장만 하고 게임에는 쓰지 않습니다.
+// 얼굴 조각 등록. 로그인 없이, 기기별 익명 ID 로 한 기기당 한 세트. 체크한 눈·코·입만 올라옴.
+// 얼굴형(게임 바탕)은 서주리 회장 사진 하나로 고정이라 여기서 받지 않습니다 (scripts/upload-face.mjs 로만 올림).
 export async function POST(request: Request) {
   const device = await deviceId();
   if (!device) return NextResponse.json({ error: "페이지를 새로 고친 뒤 다시 시도해 주세요." }, { status: 400 });
@@ -63,43 +62,23 @@ export async function POST(request: Request) {
   if (!form) return NextResponse.json({ error: "잘못된 요청입니다." }, { status: 400 });
   if (form.get("consent") !== "yes") return NextResponse.json({ error: "사진 사용 동의가 필요해요." }, { status: 400 });
 
-  const admin = isAdminCode(form.get("adminCode"));
   const name = String(form.get("name") ?? "").trim().slice(0, 20);
   if (!name) return NextResponse.json({ error: "조각 이름을 적어 주세요." }, { status: 400 });
   const uploads: { kind: (typeof KINDS)[number]; file: File }[] = [];
   for (const kind of KINDS) {
     const f = form.get(kind);
     if (!(f instanceof File)) continue;
-    if (kind === "base" && !admin) return NextResponse.json({ error: "관리자 코드가 맞지 않아요." }, { status: 403 });
     if (f.type !== "image/png" || f.size > MAX_BYTES) return NextResponse.json({ error: "PNG 3MB 이하만 올릴 수 있어요." }, { status: 400 });
     uploads.push({ kind, file: f });
   }
-  if (!uploads.length) return NextResponse.json({ error: "올릴 조각이 없어요." }, { status: 400 });
+  if (!uploads.length) return NextResponse.json({ error: "올릴 조각을 하나 이상 골라 주세요." }, { status: 400 });
 
   const enc = encodeURIComponent(name).replace(/%/g, "@");
-  const stamp = Date.now();
-  const layoutRaw = String(form.get("layout") ?? "");
   const saved: string[] = [];
   for (const { kind, file } of uploads) {
-    const key = kind === "base" ? `base/base-${stamp}.png` : `${FOLDER[kind]}/${enc}--${device.replace(/-/g, "").slice(0, 8)}.png`;
+    const key = `${kind}/${enc}--${device.replace(/-/g, "").slice(0, 8)}.png`;
     const { error } = await db().storage.from(FACE_BUCKET).upload(key, file, { contentType: "image/png", upsert: true });
     if (!error) saved.push(kind);
   }
-  // 바탕 얼굴의 칸 위치도 같이 저장
-  if (saved.includes("base") && layoutRaw) {
-    try {
-      const layout = JSON.parse(layoutRaw) as FaceLayout;
-      const ok = (["eyes", "nose", "mouth"] as const).every((k) =>
-        ["left", "top", "width", "height"].every((f) => typeof layout[k]?.[f as keyof FaceLayout["eyes"]] === "number"),
-      );
-      if (ok) {
-        await db()
-          .storage.from(FACE_BUCKET)
-          .upload(`base/base-${stamp}.json`, new Blob([JSON.stringify(layout)], { type: "application/json" }), { contentType: "application/json", upsert: true });
-      }
-    } catch {
-      // 칸 정보가 없으면 기본 칸을 씀
-    }
-  }
-  return NextResponse.json({ saved, admin });
+  return NextResponse.json({ saved });
 }
