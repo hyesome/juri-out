@@ -45,6 +45,14 @@ create index if not exists signature_photos_signature_id_idx on public.signature
 alter table public.signatures enable row level security;
 alter table public.signature_photos enable row level security;
 
+-- 새 Supabase 프로젝트는 SQL로 만든 테이블을 API 역할에 자동으로 열어주지 않습니다.
+-- 서버(service_role)에만 권한을 줍니다. anon(브라우저 키)에는 주지 않습니다.
+grant usage on schema public to service_role;
+grant select, insert, update, delete
+  on public.signatures, public.signature_photos, public.devices
+  to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 -- 비공개 저장소 버킷 (사진은 서명된 임시 링크로만 보여 줍니다)
 insert into storage.buckets (id, name, public)
 values ('photos', 'photos', false), ('face-parts', 'face-parts', false)
