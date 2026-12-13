@@ -1,12 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createServerClient } from "@supabase/ssr";
+import { DEVICE_COOKIE, DEVICE_MAX_AGE } from "@/lib/device";
 import { GATE_COOKIE, gateToken } from "@/lib/gate";
 
 export async function proxy(request: NextRequest) {
   // 1) 입장 코드 게이트 (ACCESS_CODE 가 비어 있으면 꺼짐)
   const code = process.env.ACCESS_CODE;
   const path = request.nextUrl.pathname;
-  const open = path === "/enter" || path.startsWith("/api/enter") || path.startsWith("/auth/");
+  // 입장 코드 없이 열리는 곳: 입장 화면, 개인정보처리방침
+  const open = path === "/enter" || path === "/privacy" || path.startsWith("/api/enter");
   if (code && !open) {
     const cookie = request.cookies.get(GATE_COOKIE)?.value;
     if (!cookie || cookie !== (await gateToken(code))) {
@@ -18,23 +19,18 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // 2) 구글 로그인 세션 쿠키 새로 고침 (@supabase/ssr 권장 방식)
-  let response = NextResponse.next({ request });
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (url && key && request.cookies.getAll().some((c) => c.name.startsWith("sb-"))) {
-    const supabase = createServerClient(url, key, {
-      cookies: {
-        getAll: () => request.cookies.getAll(),
-        setAll: (list) => {
-          list.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
-          list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-        },
-      },
-    });
-    await supabase.auth.getClaims();
-  }
+  // 2) 기기별 익명 ID: 없으면 만들어 둠 (작성자 구분용, 개인 정보 아님)
+  if (request.cookies.get(DEVICE_COOKIE)) return NextResponse.next();
+  const id = crypto.randomUUID();
+  request.cookies.set(DEVICE_COOKIE, id);
+  const response = NextResponse.next({ request });
+  response.cookies.set(DEVICE_COOKIE, id, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: DEVICE_MAX_AGE,
+  });
   return response;
 }
 
