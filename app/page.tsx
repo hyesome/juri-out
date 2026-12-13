@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { NICK_COOKIE } from "@/lib/device";
 import { countSignatures } from "@/lib/signatures";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,10 @@ const NAV = [
 
 export default async function Home() {
   const count = await countSignatures().catch(() => null);
+  let nickname = "";
+  try {
+    nickname = decodeURIComponent((await cookies()).get(NICK_COOKIE)?.value ?? "");
+  } catch {}
   return (
     <main style={{ flex: 1, display: "flex", flexDirection: "column" }}>
       <div className="topbar">
@@ -18,6 +24,12 @@ export default async function Home() {
         {count !== null && <span className="chip">서명 {count}명</span>}
       </div>
       <section style={{ padding: "28px 16px 20px", borderBottom: "3px solid var(--ink)" }}>
+        {nickname && (
+          <p style={{ margin: "0 0 14px", fontSize: 13, fontWeight: 700 }}>
+            <b style={{ color: "var(--red)" }}>{nickname}</b> 촉구인님, 어서 오세요 ·{" "}
+            <Link href="/nickname?next=/" style={{ textDecoration: "underline" }}>닉네임 바꾸기</Link>
+          </p>
+        )}
         <p className="eyebrow">긴급 · 전원 필독</p>
         <h1 className="display" style={{ fontSize: 52, margin: "10px 0 14px" }}>
           서주리
