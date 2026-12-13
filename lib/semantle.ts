@@ -14,6 +14,12 @@ const START = Date.UTC(2026, 11, 14); // 첫 퍼즐 날짜 (KST 기준 하루 �
 
 let cache: { files: string[] } | null = null;
 
+/** 오늘 회차 (파일을 읽지 않고 날짜로만 계산). 첫 퍼즐 날짜 전이면 테스트 */
+export function todayRound(): { no: number; test: boolean } {
+  const kstDay = Math.floor((Date.now() + 9 * 3600_000 - START) / 86_400_000);
+  return kstDay < 0 ? { no: 0, test: true } : { no: kstDay + 1, test: false };
+}
+
 /** 첫 퍼즐 날짜 전에는 test.json (정답 "테스트") 을 냄 */
 export async function todayPuzzle(): Promise<{ no: number; puzzle: Puzzle; test?: boolean } | null> {
   const kstDay = Math.floor((Date.now() + 9 * 3600_000 - START) / 86_400_000);
