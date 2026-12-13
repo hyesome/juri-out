@@ -108,7 +108,7 @@ node --env-file=.env.local scripts/upload-face.mjs eyes  ./눈.png  "홍길동"
 정답 데이터는 서버에서만 읽고 브라우저로 보내지 않습니다. 데이터가 없으면 게임 화면에 "준비 중"이 뜹니다.
 
 1. fastText 한국어 벡터 `cc.ko.300.vec.gz` (약 1.2GB, CC BY-SA 3.0) 를 https://fasttext.cc/docs/en/crawl-vectors.html 에서 받아 `scripts/` 에 둡니다.
-2. `scripts/semantle-answers.txt` 에 정답 단어를 한 줄에 하나씩 적습니다 (2026-12-01 부터 하루에 하나씩, 다 쓰면 처음부터 반복).
+2. `scripts/semantle-answers.txt` 에 정답 단어를 한 줄에 하나씩 적습니다 (2026-12-13 부터 하루에 하나씩, 다 쓰면 처음부터 반복).
 3. `pip install numpy && python scripts/build_semantle.py scripts/cc.ko.300.vec.gz`
 4. 생성된 `data/semantle/*.json` 을 커밋하면 배포에 포함됩니다.
 

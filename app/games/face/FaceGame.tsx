@@ -9,7 +9,7 @@ import styles from "./face.module.css";
 const KINDS: PartKind[] = ["eyes", "nose", "mouth"];
 // 그리는 순서: 눈이 코 칸 위에 겹칠 수 있어 눈을 맨 나중에 (눈 조각은 콧대만 투명)
 const DRAW_ORDER = [1, 2, 0];
-const SPEED = [0.9, 1.15, 1.35]; // 릴마다 속도를 조금씩 다르게 (칸/초 × 10)
+const SPEED = [0.45, 0.55, 0.65]; // 릴마다 속도를 조금씩 다르게 (칸/초 × 10), 조각이 보이도록 천천히
 
 type Reel = { offset: number; stopping: null | { from: number; to: number; t0: number }; result: number | null };
 
@@ -123,13 +123,15 @@ export default function FaceGame() {
   const nextReel = results.findIndex((r) => r === null);
   const anyStopping = reels.current.some((r) => r.stopping);
 
+  // 멈춤! 한 번에 눈·코·입이 모두 멈춤
   function stop() {
     if (nextReel < 0) return;
-    const reel = reels.current[nextReel];
-    if (reel.stopping) return;
-    // 멈춤 순간 오른쪽에서 들어오던 조각에서 정확히 멈춤 (칸 경계에 딱 맞춤)
-    const target = Math.ceil(reel.offset);
-    reel.stopping = { from: reel.offset, to: target, t0: performance.now() };
+    const t0 = performance.now();
+    reels.current.forEach((reel) => {
+      if (reel.result !== null || reel.stopping) return;
+      // 멈춤 순간 오른쪽에서 들어오던 조각에서 정확히 멈춤 (칸 경계에 딱 맞춤)
+      reel.stopping = { from: reel.offset, to: Math.ceil(reel.offset), t0 };
+    });
     setResults((r) => [...r]); // 버튼 상태 갱신
   }
 
@@ -229,7 +231,7 @@ export default function FaceGame() {
           <>
             <h1 className="display" style={{ fontSize: 28, margin: "4px 0 6px" }}>얘야 얼굴이 왜그러니</h1>
             <p className="muted" style={{ fontSize: 14, margin: "0 0 16px" }}>
-              눈 → 코 → 입 순서로 멈춤! 을 눌러 얼굴을 완성하세요.{" "}
+              멈춤! 을 누르면 눈·코·입이 한꺼번에 멈춰요.{" "}
               <Link href="/games/face/make" style={{ color: "var(--red)", fontWeight: 900, textDecoration: "underline" }}>내 얼굴 조각 등록 →</Link>
             </p>
             <div className={styles.face} style={parts?.base ? { background: skin } : undefined}>
@@ -265,7 +267,7 @@ export default function FaceGame() {
                   return (
                     <div
                       key={`f-${k}`}
-                      className={`${styles.frame} ${i === nextReel ? styles.active : ""} ${results[i] !== null ? styles.done : ""}`}
+                      className={`${styles.frame} ${results[i] === null ? styles.active : ""} ${results[i] !== null ? styles.done : ""}`}
                       style={{ left: `${L.left * 100}%`, top: `${L.top * 100}%`, width: `${L.width * 100}%`, height: `${L.height * 100}%` }}
                     />
                   );
@@ -281,7 +283,7 @@ export default function FaceGame() {
             </div>
             {nextReel >= 0 ? (
               <button className="btn" onClick={stop} disabled={!parts || anyStopping}>
-                멈춤! ({PART_LABEL[KINDS[nextReel]]})
+                멈춤!
               </button>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>

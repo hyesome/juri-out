@@ -10,7 +10,7 @@ import path from "node:path";
 export type Puzzle = { answer: string; top: [number, number, number]; words: Record<string, [number, number]> };
 
 const DIR = path.join(process.cwd(), "data", "semantle");
-const START = Date.UTC(2026, 11, 1); // 첫 퍼즐 날짜 (KST 기준 하루 단위)
+const START = Date.UTC(2026, 11, 13); // 첫 퍼즐 날짜 (KST 기준 하루 단위, 2026-12-13 = 제1회)
 
 let cache: { files: string[] } | null = null;
 
