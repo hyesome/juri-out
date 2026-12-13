@@ -1,7 +1,11 @@
 /** 얼굴 게임 공용 타입과 배치. 비율은 바탕 사진(정면 얼굴로 자른 사진) 기준 0~1 값입니다. */
 export type PartKind = "eyes" | "nose" | "mouth";
 export type Part = { url: string; name: string };
-export type FaceParts = { base: string | null; eyes: Part[]; nose: Part[]; mouth: Part[] };
+export type Cell = { left: number; top: number; width: number; height: number };
+export type FaceLayout = Record<PartKind, Cell>;
+export type Units = { x0: number; x1: number; y0: number; y1: number };
+/** layout: 바탕 얼굴에서 잰 칸 위치 (없으면 FACE_LAYOUT 기본값) */
+export type FaceParts = { base: string | null; layout?: FaceLayout | null; eyes: Part[]; nose: Part[]; mouth: Part[] };
 
 export const PART_LABEL: Record<PartKind, string> = { eyes: "눈", nose: "코", mouth: "입" };
 
@@ -11,8 +15,9 @@ export const PART_LABEL: Record<PartKind, string> = { eyes: "눈", nose: "코", 
  *   코:    ㅁ     눈 높이부터 코끝까지 세로 칸
  *          ㅁ
  *   입:   ㅁㅁ    가로 칸
+ * 아래는 평균값이고, 실제 칸은 사진마다 눈·코·입 위치를 재서 정합니다 (face-extract.ts measureUnits).
  */
-export const FACE_UNITS: Record<PartKind, { x0: number; x1: number; y0: number; y1: number }> = {
+export const FACE_UNITS: Record<PartKind, Units> = {
   eyes: { x0: 0, x1: 1, y0: -0.13, y1: 0.12 },
   nose: { x0: 0.35, x1: 0.65, y0: -0.13, y1: 0.41 },
   mouth: { x0: 0.22, x1: 0.78, y0: 0.41, y1: 0.69 },
@@ -20,7 +25,7 @@ export const FACE_UNITS: Record<PartKind, { x0: number; x1: number; y0: number; 
 /** 바탕(3:4)에서 얼굴이 차지하는 자리: 얼굴 폭 비율과 눈 높이 */
 export const FACE_FRAME = { left: 0.2, width: 0.6, eyeY: 0.47 };
 
-const toLayout = (u: { x0: number; x1: number; y0: number; y1: number }) => {
+export const toLayout = (u: Units): Cell => {
   const ky = FACE_FRAME.width * (3 / 4); // 얼굴 폭 단위 → 바탕 세로 비율
   return {
     left: FACE_FRAME.left + u.x0 * FACE_FRAME.width,
@@ -30,8 +35,8 @@ const toLayout = (u: { x0: number; x1: number; y0: number; y1: number }) => {
   };
 };
 
-// 바탕 사진 기준 0~1 비율 (left, top, width, height)
-export const FACE_LAYOUT: Record<PartKind, { left: number; top: number; width: number; height: number }> = {
+// 기본 칸 (바탕 사진 기준 0~1 비율). 실제로는 바탕 얼굴에서 잰 칸을 씁니다.
+export const FACE_LAYOUT: FaceLayout = {
   eyes: toLayout(FACE_UNITS.eyes),
   nose: toLayout(FACE_UNITS.nose),
   mouth: toLayout(FACE_UNITS.mouth),

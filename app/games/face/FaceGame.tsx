@@ -39,6 +39,7 @@ export default function FaceGame() {
       .then((d: FaceParts) =>
         setParts({
           base: d.base,
+          layout: d.layout ?? null,
           eyes: d.eyes.length ? d.eyes : SAMPLE_PARTS.eyes,
           nose: d.nose.length ? d.nose : SAMPLE_PARTS.nose,
           mouth: d.mouth.length ? d.mouth : SAMPLE_PARTS.mouth,
@@ -58,7 +59,7 @@ export default function FaceGame() {
         const ctx = c.getContext("2d")!;
         ctx.drawImage(img, 0, 0);
         // 구멍 밖 양 볼(눈 칸 아래, 코 칸 옆)의 피부 통계
-        const L = FACE_LAYOUT;
+        const L = parts.layout ?? FACE_LAYOUT;
         const y0 = L.eyes.top + L.eyes.height + 0.015;
         const y1 = L.mouth.top - 0.01;
         const stats = regionStats(ctx, img.width, img.height, [
@@ -68,7 +69,7 @@ export default function FaceGame() {
         if (stats) setSkinStats(stats);
       })
       .catch(() => {});
-  }, [parts?.base]);
+  }, [parts?.base, parts?.layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 조각 피부톤을 바탕 피부색에 맞춤
   useEffect(() => {
@@ -83,6 +84,8 @@ export default function FaceGame() {
     };
   }, [parts, skinStats]);
   const tone = (url: string) => toned[url] ?? url;
+  // 바탕 얼굴에서 잰 칸 (없으면 기본 칸)
+  const layout = parts?.layout ?? FACE_LAYOUT;
 
   // 릴 애니메이션: offset 단위는 '칸'
   useEffect(() => {
@@ -164,13 +167,12 @@ export default function FaceGame() {
       const p = picked(k, i);
       if (!p) continue;
       const img = await loadImage(tone(p.url));
-      const L = FACE_LAYOUT[k];
+      const L = layout[k];
       const bx = pad + L.left * fw;
       const by = pad + L.top * fh;
       const bw = L.width * fw;
       const bh = L.height * fh;
-      const s = Math.min(bw / img.width, bh / img.height);
-      ctx.drawImage(img, bx + (bw - img.width * s) / 2, by + (bh - img.height * s) / 2, img.width * s, img.height * s);
+      ctx.drawImage(img, bx, by, bw, bh); // 바탕 칸 크기에 맞춰 늘이거나 줄임
     }
     if (parts.base) {
       const base = await loadImage(parts.base);
@@ -192,7 +194,7 @@ export default function FaceGame() {
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
     if (blob) setPng({ blob, url: URL.createObjectURL(blob) });
     setPhase("result");
-  }, [parts, results, skin, toned]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [parts, results, skin, toned, layout]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function download() {
     if (!png) return;
@@ -231,7 +233,7 @@ export default function FaceGame() {
               {!parts?.base && <div className={styles.baseFallback} />}
               {parts &&
                 KINDS.map((k, i) => {
-                  const L = FACE_LAYOUT[k];
+                  const L = layout[k];
                   const list = parts[k];
                   return (
                     <div
@@ -255,7 +257,7 @@ export default function FaceGame() {
               )}
               {parts &&
                 KINDS.map((k, i) => {
-                  const L = FACE_LAYOUT[k];
+                  const L = layout[k];
                   return (
                     <div
                       key={`f-${k}`}

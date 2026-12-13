@@ -38,7 +38,6 @@ export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn
       const out = await extractFace(f);
       setParts(out);
       setUrls(Object.fromEntries(LABELS.map(([k]) => [k, URL.createObjectURL(out[k])])));
-      console.log("yaw", out.yaw.toFixed(3));
     } catch (err) {
       setParts(null);
       const code = err instanceof Error ? err.message : "";
@@ -67,7 +66,10 @@ export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn
     const fd = new FormData();
     fd.set("consent", consent ? "yes" : "no");
     fd.set("name", name.trim());
-    if (asBase) fd.set("base", parts.base, "base.png");
+    if (asBase) {
+      fd.set("base", parts.base, "base.png");
+      fd.set("layout", JSON.stringify(parts.layout)); // 이 얼굴에서 잰 눈·코·입 칸
+    }
     else {
       fd.set("face", parts.base, "face.png"); // 지운 얼굴형은 저장만 (게임 바탕은 관리자가 정한 것만)
       (["eyes", "nose", "mouth"] as const).forEach((k) => fd.set(k, parts[k], `${k}.png`));

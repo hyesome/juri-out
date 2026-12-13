@@ -8,5 +8,5 @@
 .active { outline: 3px solid var(--red); }
 .done { outline: none; }
 .strip { display: flex; height: 100%; will-change: transform; }
-.strip img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: contain; user-select: none; }
+.strip img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: fill; user-select: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
