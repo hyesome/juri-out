@@ -83,7 +83,9 @@ export default function FaceGame() {
 
   const drop = useCallback(() => {
     if (step >= PIECES.length) return;
-    setPlaced((prev) => [...prev, heldRef.current]);
+    // 지금 위치를 먼저 잡아 둠 (setPlaced 콜백은 나중에 실행되어 그때는 이미 START 로 바뀌어 있음)
+    const pos = heldRef.current;
+    setPlaced((prev) => [...prev, pos]);
     heldRef.current = START;
     setHeld(START);
     setStep((s) => s + 1);
