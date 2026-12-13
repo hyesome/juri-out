@@ -27,7 +27,7 @@ export default async function Home() {
       <section style={{ padding: "28px 16px 20px", borderBottom: "3px solid var(--ink)" }}>
         {nickname && (
           <p style={{ margin: "0 0 14px", fontSize: 13, fontWeight: 700 }}>
-            <b style={{ color: "var(--red)" }}>{nickname}</b> 촉구인님, 어서 오세요 ·{" "}
+            <b style={{ color: "var(--red)" }}>{nickname}</b> 님, 어서 오세요 ·{" "}
             <Link href="/nickname?next=/" style={{ textDecoration: "underline" }}>닉네임 바꾸기</Link>
           </p>
         )}

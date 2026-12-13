@@ -30,10 +30,10 @@ export default function NicknameForm({ next, initial }: { next: string; initial:
   return (
     <form onSubmit={submit}>
       <div className="card" style={{ padding: "16px 18px", marginBottom: 22, position: "relative" }}>
-        <span className="stamp" style={{ position: "absolute", top: -12, right: 12, background: "var(--paper)" }}>촉구인증</span>
+        <span className="stamp" style={{ position: "absolute", top: -12, right: 12, background: "var(--paper)" }}>입장 확인</span>
         <p style={{ margin: 0, fontSize: 12, fontWeight: 700 }} className="muted">퇴임 촉구 본부 출입증</p>
         <p className="display" style={{ margin: "6px 0 0", fontSize: 28, color: nickname.trim() ? "var(--ink)" : "#bbb", wordBreak: "break-all" }}>
-          {nickname.trim() || "닉네임"} <span style={{ fontSize: 16, color: "var(--red)" }}>촉구인</span>
+          {nickname.trim() || "닉네임"} <span style={{ fontSize: 16, color: "var(--red)" }}>님</span>
         </p>
       </div>
       <div className="field">

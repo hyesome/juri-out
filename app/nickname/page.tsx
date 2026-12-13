@@ -16,8 +16,6 @@ export default async function NicknamePage({ searchParams }: { searchParams: Pro
     <main className="page" style={{ paddingTop: 72 }}>
       <p className="eyebrow">{current ? "닉네임 바꾸기" : "처음 오셨군요"}</p>
       <h1 className="display" style={{ fontSize: 40, margin: "8px 0 12px" }}>
-        촉구인 등록
-        <br />
         <span style={{ color: "var(--red)" }}>닉네임을 정해 주세요</span>
       </h1>
       <p className="muted" style={{ lineHeight: 1.6, marginBottom: 24 }}>
