@@ -9,6 +9,7 @@
 | `/` | 본부 (홈) |
 | `/sign` | 퇴임 촉구 서명부: 카드 목록, 스크롤하면 제목이 줄어듦, 하단 '서명하러 가기' |
 | `/sign/write` | 촉구문 작성 (서명인, 메시지 500자, 사진 최대 5장) |
+| `/privacy` | 개인정보처리방침 |
 | `/sign/[id]` | 촉구문 상세 (전체 화면, 이전/다음) |
 | `/evidence` | 퇴임 촉구 근거 모음집: 서명에 첨부된 사진 갤러리 |
 | `/games` | 미니게임 목록 |
@@ -30,21 +31,15 @@
 
 > `SUPABASE_SERVICE_ROLE_KEY` 는 서버 코드에서만 씁니다. 브라우저 코드나 깃, 채팅에 절대 붙이지 마세요.
 
-### 2. 구글 로그인 (촉구문 작성자 확인)
-서명부는 누구나 볼 수 있고, **서명할 때만** 구글 로그인이 필요합니다. 서명부에는 직접 적은 서명인 이름만 보이고 이메일은 공개되지 않습니다.
+### 2. 작성자 구분 (로그인 없음)
+로그인은 받지 않습니다. 서명할 때 이름만 직접 적고, 대신 처음 방문할 때 **기기별 무작위 ID** 쿠키를 만들어 촉구문에 함께 저장합니다. 화면에는 보이지 않고, 운영자가 같은 기기에서 쓴 글을 묶어 볼 때만 씁니다.
 
-1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → 프로젝트 만들기 → **OAuth 동의 화면** 설정 (외부, 앱 이름 "퇴임 촉구 본부").
-2. **사용자 인증 정보 → OAuth 클라이언트 ID 만들기** → 유형 "웹 애플리케이션".
-   - 승인된 리디렉션 URI: `https://lfhwezkfehafcsudzkxk.supabase.co/auth/v1/callback`
-3. 발급된 클라이언트 ID / 보안 비밀을 Supabase **Authentication → Sign In / Providers → Google** 에 넣고 켭니다.
-4. Supabase **Authentication → URL Configuration**
-   - Site URL: 배포 주소 (예: `https://juri-out.vercel.app`)
-   - Redirect URLs: `https://juri-out.vercel.app/auth/callback`, `http://localhost:3000/auth/callback`, 미리보기용 `https://*-<vercel팀>.vercel.app/auth/callback`
-
-누가 썼는지는 SQL Editor 에서 확인합니다 (관리자만 볼 수 있음):
 ```sql
-select * from signature_authors order by created_at desc;
+select * from signature_authors order by last_at desc;   -- 기기별 작성 수와 이름들
 ```
+
+- 관리자 기능(얼굴 게임 바탕 바꾸기)은 환경 변수 `ADMIN_CODE` 를 아는 사람만 쓸 수 있습니다.
+- 개인정보처리방침은 `/privacy` 에 있고(입장 코드 없이 열림), 문의처는 `PRIVACY_CONTACT` 로 표시합니다.
 
 ### 3. Vercel + 자동 배포 (GitHub Actions)
 배포는 `.github/workflows/deploy.yml` 이 합니다. PR 을 열면 빌드 검사 + 미리보기 배포(주소를 PR 댓글로), `main` 에 머지하면 운영 배포됩니다. Vercel 자체 Git 연동 배포는 `vercel.json` 에서 꺼 두어 두 번 배포되지 않게 했습니다.

@@ -4,22 +4,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { compressImage } from "@/lib/image";
-import { signOut } from "@/lib/auth-browser";
 import { MESSAGE_MAX, NAME_MAX, PHOTO_MAX } from "@/lib/limits";
 import styles from "./write.module.css";
 
 type Picked = { blob: Blob; url: string };
 
-export default function WriteForm({ defaultName, email }: { defaultName: string; email: string }) {
+export default function WriteForm() {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState(defaultName);
+  const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), [photos]);
+  // 이 기기에서 마지막으로 쓴 서명인 이름 불러오기
+  useEffect(() => setName(localStorage.getItem("juri-name") ?? ""), []);
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []).slice(0, PHOTO_MAX - photos.length);
@@ -58,6 +59,7 @@ export default function WriteForm({ defaultName, email }: { defaultName: string;
       setBusy(false);
       return;
     }
+    localStorage.setItem("juri-name", name.trim());
     router.push(`/sign/${json.id}`);
     router.refresh();
   }
@@ -75,12 +77,6 @@ export default function WriteForm({ defaultName, email }: { defaultName: string;
           <span style={{ color: "var(--red)" }}>촉구합니다!</span>
         </h1>
 
-        <p className="hint" style={{ margin: "-12px 0 18px" }}>
-          {email} 로 로그인됨 ·{" "}
-          <button type="button" onClick={signOut} style={{ background: "none", border: 0, padding: 0, textDecoration: "underline", color: "inherit", fontSize: 12 }}>
-            로그아웃
-          </button>
-        </p>
 
         <div className="field">
           <label htmlFor="name">서명인</label>
