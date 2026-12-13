@@ -20,13 +20,11 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
     <main className={styles.wrap}>
       <div className="topbar">
         <Link href="/sign">← 목록으로</Link>
-        <span className={styles.topRight}>
-          <span>촉구문 제{no}호</span>
-          {(hasPassword || mine) && <OwnerActions id={sig.id} needsPassword={hasPassword} />}
-        </span>
+        {(hasPassword || mine) ? <OwnerActions id={sig.id} needsPassword={hasPassword} /> : <span />}
       </div>
       <div className="page">
-        <h2 className="display" style={{ fontSize: 34, margin: "8px 0 22px" }}>
+        <p className="eyebrow" style={{ margin: "8px 0 6px" }}>촉구문 제{no}호</p>
+        <h2 className="display" style={{ fontSize: 34, margin: "0 0 22px" }}>
           서주리의 회장 퇴임을
           <br />
           <span style={{ color: "var(--red)" }}>촉구합니다!</span>
