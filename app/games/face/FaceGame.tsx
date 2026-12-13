@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FACE_LAYOUT, PART_LABEL, SAMPLE_PARTS, type FaceParts, type Part, type PartKind } from "@/lib/face";
+import { matchTone, type RGB } from "@/lib/tone";
 import styles from "./face.module.css";
 
 const KINDS: PartKind[] = ["eyes", "nose", "mouth"];
@@ -26,7 +27,9 @@ export default function FaceGame() {
   const [phase, setPhase] = useState<"play" | "result">("play");
   const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
   const [notice, setNotice] = useState("");
-  const [skin, setSkin] = useState("#f1d2bd");
+  const [skinRgb, setSkinRgb] = useState<RGB | null>(null);
+  const skin = skinRgb ? `rgb(${skinRgb.join(", ")})` : "#f1d2bd";
+  const [toned, setToned] = useState<Record<string, string>>({});
   const reels = useRef<Reel[]>(KINDS.map(() => ({ offset: Math.random() * 10, stopping: null, result: null })));
   const strips = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -63,10 +66,24 @@ export default function FaceGame() {
           for (let i = k; i < all.length; i += 4) if (all[i - k + 3] > 200) (sum += all[i]), n++;
           return n ? Math.round(sum / n) : 220;
         });
-        setSkin(`rgb(${avg[0]}, ${avg[1]}, ${avg[2]})`);
+        setSkinRgb(avg as RGB);
       })
       .catch(() => {});
   }, [parts?.base]);
+
+  // 조각 피부톤을 바탕 피부색에 맞춤
+  useEffect(() => {
+    if (!parts || !skinRgb) return;
+    let alive = true;
+    const urls = KINDS.flatMap((k) => parts[k].map((p) => p.url));
+    Promise.all(urls.map(async (u) => [u, await matchTone(u, skinRgb)] as const)).then((pairs) => {
+      if (alive) setToned(Object.fromEntries(pairs));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [parts, skinRgb]);
+  const tone = (url: string) => toned[url] ?? url;
 
   // 릴 애니메이션: offset 단위는 '칸'
   useEffect(() => {
@@ -146,7 +163,7 @@ export default function FaceGame() {
     for (const [i, k] of KINDS.entries()) {
       const p = picked(k, i);
       if (!p) continue;
-      const img = await loadImage(p.url);
+      const img = await loadImage(tone(p.url));
       const L = FACE_LAYOUT[k];
       const bx = pad + L.left * fw;
       const by = pad + L.top * fh;
@@ -175,7 +192,7 @@ export default function FaceGame() {
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
     if (blob) setPng({ blob, url: URL.createObjectURL(blob) });
     setPhase("result");
-  }, [parts, results, skin]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [parts, results, skin, toned]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function download() {
     if (!png) return;
@@ -225,7 +242,7 @@ export default function FaceGame() {
                       <div ref={(el) => { strips.current[i] = el; }} className={styles.strip} style={{ width: `${list.length * 2 * 100}%` }}>
                         {[...list, ...list].map((p, j) => (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img key={j} src={p.url} alt="" draggable={false} crossOrigin="anonymous" />
+                          <img key={j} src={tone(p.url)} alt="" draggable={false} crossOrigin="anonymous" />
                         ))}
                       </div>
                     </div>
