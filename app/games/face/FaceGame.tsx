@@ -7,6 +7,8 @@ import { labToRgb, matchTone, regionStats, type SkinStats } from "@/lib/tone";
 import styles from "./face.module.css";
 
 const KINDS: PartKind[] = ["eyes", "nose", "mouth"];
+// 그리는 순서: 눈이 코 칸 위에 겹칠 수 있어 눈을 맨 나중에 (눈 조각은 콧대만 투명)
+const DRAW_ORDER = [1, 2, 0];
 const SPEED = [0.9, 1.15, 1.35]; // 릴마다 속도를 조금씩 다르게 (칸/초 × 10)
 
 type Reel = { offset: number; stopping: null | { from: number; to: number; t0: number }; result: number | null };
@@ -163,7 +165,8 @@ export default function FaceGame() {
       ctx.ellipse(W / 2, H / 2, fw * 0.42, fh * 0.46, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    for (const [i, k] of KINDS.entries()) {
+    for (const i of DRAW_ORDER) {
+      const k = KINDS[i];
       const p = picked(k, i);
       if (!p) continue;
       const img = await loadImage(tone(p.url));
@@ -232,7 +235,8 @@ export default function FaceGame() {
             <div className={styles.face} style={parts?.base ? { background: skin } : undefined}>
               {!parts?.base && <div className={styles.baseFallback} />}
               {parts &&
-                KINDS.map((k, i) => {
+                DRAW_ORDER.map((i) => {
+                  const k = KINDS[i];
                   const L = layout[k];
                   const list = parts[k];
                   return (

@@ -38,7 +38,7 @@ export default function MakeParts() {
     try {
       const out = await extractFace(f);
       setParts(out);
-      setPick({ eyes: true, nose: true, mouth: true });
+      setPick({ eyes: !out.glasses, nose: true, mouth: true }); // 안경을 쓴 사진이면 눈은 못 올림
       setUrls(Object.fromEntries(LABELS.map(([k]) => [k, URL.createObjectURL(out[k])])));
     } catch (err) {
       setParts(null);
@@ -104,7 +104,7 @@ export default function MakeParts() {
                   <img src={urls[k]} alt={label} />
                   <figcaption>
                     <label>
-                      <input type="checkbox" checked={pick[k]} disabled={!!done} onChange={(e) => setPick((p) => ({ ...p, [k]: e.target.checked }))} />{" "}
+                      <input type="checkbox" checked={pick[k]} disabled={!!done || (k === "eyes" && parts.glasses)} onChange={(e) => setPick((p) => ({ ...p, [k]: e.target.checked }))} />{" "}
                       <b>{label}</b>
                     </label>
                     <button type="button" onClick={() => download(k, label)}>저장</button>
@@ -113,6 +113,11 @@ export default function MakeParts() {
               ))}
             </div>
 
+            {parts.glasses && (
+              <p className="error" style={{ marginTop: 0 }}>
+                안경을 쓴 사진 같아요. 눈 조각은 올릴 수 없어요. 눈도 올리려면 안경을 벗은 사진으로 다시 골라 주세요.
+              </p>
+            )}
             <section className={`card ${styles.register}`}>
               <p className="eyebrow">룰렛에 등록하기</p>
               {(
@@ -120,6 +125,7 @@ export default function MakeParts() {
                   <div className="field" style={{ marginTop: 10 }}>
                     <label htmlFor="pname">조각 이름 (룰렛에 표시)</label>
                     <input id="pname" className="input" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+                    <span className="hint">누구 얼굴인지 바로 알 수 있게 실명이나 다들 아는 별명으로 적어 주세요.</span>
                   </div>
                   <label className={styles.check}>
                     <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />

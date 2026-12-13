@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { deviceId } from "@/lib/device-server";
 import { db, FACE_BUCKET, signUrls } from "@/lib/supabase";
 import type { FaceLayout, FaceParts, Part } from "@/lib/face";
+import { romanize } from "@/lib/romanize";
 
 export const dynamic = "force-dynamic";
 
@@ -13,15 +14,22 @@ function safeDecode(s: string): string {
   }
 }
 
-// face-parts 버킷 구조: base/*, eyes/*, nose/*, mouth/* (파일 이름 = 조각 주인 이름)
+// face-parts 버킷 구조: base/*, eyes/*, nose/*, mouth/*
+// 파일 이름 = 로마자 이름--기기 (예: eyes/honggildong--1a2b3c4d.png). 한글 이름은 face_parts 표에 있음
 async function listFolder(folder: string): Promise<Part[]> {
   const { data } = await db().storage.from(FACE_BUCKET).list(folder, { limit: 200, sortBy: { column: "name", order: "asc" } });
   const files = (data ?? []).filter((f) => f.id && !f.name.startsWith(".") && !f.name.endsWith(".json"));
   const paths = files.map((f) => `${folder}/${f.name}`);
-  const urls = await signUrls(FACE_BUCKET, paths);
+  const [urls, names] = await Promise.all([signUrls(FACE_BUCKET, paths), partNames(paths)]);
   return files
-    .map((f, i) => ({ url: urls[paths[i]], name: safeDecode(f.name.replace(/\.[^.]+$/, "").replace(/--[0-9a-f]{8}$/, "")) }))
+    .map((f, i) => ({ url: urls[paths[i]], name: names[paths[i]] ?? safeDecode(f.name.replace(/\.[^.]+$/, "").replace(/--[0-9a-f]{8}$/, "")) }))
     .filter((p) => p.url);
+}
+
+async function partNames(paths: string[]): Promise<Record<string, string>> {
+  if (!paths.length) return {};
+  const { data } = await db().from("face_parts").select("path, name").in("path", paths);
+  return Object.fromEntries((data ?? []).map((r) => [r.path, r.name]));
 }
 
 // 가장 최근 바탕 얼굴의 칸 위치 (base/base-<시각>.json)
@@ -73,12 +81,16 @@ export async function POST(request: Request) {
   }
   if (!uploads.length) return NextResponse.json({ error: "올릴 조각을 하나 이상 골라 주세요." }, { status: 400 });
 
-  const enc = encodeURIComponent(name).replace(/%/g, "@");
+  // 대시보드에서 바로 알아보게 로마자 이름으로 저장 (저장소 파일 이름엔 한글을 못 씀)
+  const slug = romanize(name);
+  const dev = device.replace(/-/g, "").slice(0, 8);
   const saved: string[] = [];
   for (const { kind, file } of uploads) {
-    const key = `${kind}/${enc}--${device.replace(/-/g, "").slice(0, 8)}.png`;
+    const key = `${kind}/${slug}--${dev}.png`;
     const { error } = await db().storage.from(FACE_BUCKET).upload(key, file, { contentType: "image/png", upsert: true });
-    if (!error) saved.push(kind);
+    if (error) continue;
+    saved.push(kind);
+    await db().from("face_parts").upsert({ path: key, kind, name, device_id: device, updated_at: new Date().toISOString() });
   }
   return NextResponse.json({ saved });
 }

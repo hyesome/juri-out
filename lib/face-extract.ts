@@ -26,7 +26,8 @@ const GROW: Record<PartKind, number> = { eyes: 1.6, nose: 1.25, mouth: 1.3 };
 // 바탕에서 지울 때 덮는 크기 (조각보다 조금 더 크게)
 const ERASE_GROW: Record<PartKind, number> = { eyes: 2.1, nose: 1.4, mouth: 1.5 };
 
-export type Extracted = { base: Blob; eyes: Blob; nose: Blob; mouth: Blob; skin: string; yaw: number; layout: FaceLayout };
+/** glasses: 안경을 쓴 것 같으면 true (눈 조각을 올리지 못하게 함). glassesScore 는 판정 근거 수치 */
+export type Extracted = { base: Blob; eyes: Blob; nose: Blob; mouth: Blob; skin: string; yaw: number; layout: FaceLayout; glasses: boolean; glassesScore: number };
 
 // 이보다 옆으로 돌아간 얼굴은 받지 않음 (0 = 정면)
 const YAW_LIMIT = 0.08;
@@ -116,7 +117,7 @@ const OUT_H = 1200;
 
 /** 얼굴 폭 단위 칸 → 원본 사진 픽셀 사각형 */
 type FaceBox = { left: number; width: number; eyeY: number };
-type CellUnits = Record<PartKind, Units>;
+type CellUnits = Record<PartKind, Units> & { bridge: { x0: number; x1: number } };
 
 function unitRect(u: Units, face: FaceBox): Rect {
   return { x: face.left + u.x0 * face.width, y: face.eyeY + u.y0 * face.width, w: (u.x1 - u.x0) * face.width, h: (u.y1 - u.y0) * face.width };
@@ -135,10 +136,12 @@ async function cutCell(src: HTMLCanvasElement, kind: PartKind, units: CellUnits,
   m.beginPath();
   m.roundRect(r.x + inset, r.y + inset, r.w - inset * 2, r.h - inset * 2, feather * 2);
   m.fill();
-  if (kind === "eyes") {
-    const n = unitRect(units.nose, face);
+  if (kind === "eyes" && units.bridge.x1 > units.bridge.x0) {
+    // 두 눈 안쪽 끝 사이(콧대)만 비움. 눈이 몰린 얼굴은 눈이 코 칸 위로 겹쳐도 그대로 남김
+    const x0 = face.left + units.bridge.x0 * face.width;
+    const x1 = face.left + units.bridge.x1 * face.width;
     m.globalCompositeOperation = "destination-out";
-    m.fillRect(n.x + inset, r.y - 1, n.w - inset * 2, r.h + 2);
+    m.fillRect(x0, r.y - 1, x1 - x0, r.h + 2);
   }
   m.globalCompositeOperation = "destination-in";
   path(m, [oval]);
@@ -241,12 +244,61 @@ function measureUnits(P: (ids: number[]) => Pt[], f: FaceBox): CellUnits {
   const noseY1 = uy(noseBot.y) + 0.04;
   const mouthY0 = Math.max(noseY1, uy(mTop.y) - 0.05);
   const mouthY1 = uy(mBot.y) + 0.06;
+  // 콧대 빈칸: 두 눈 안쪽 끝에서 조금 안쪽까지
+  const bx0 = ux(rIn.x) + 0.035;
+  const bx1 = ux(lIn.x) - 0.035;
   return {
+    bridge: { x0: bx0, x1: Math.max(bx0, bx1) },
     eyes: { x0: 0, x1: 1, y0: eyeY0, y1: eyeY1 },
     nose: { x0: noseX0, x1: noseX1, y0: eyeY0, y1: noseY1 },
     mouth: { x0: clamp(ux(mL.x) - 0.09, 0.05, 0.4), x1: clamp(ux(mR.x) + 0.09, 0.6, 0.95), y0: mouthY0, y1: mouthY1 },
   };
 }
+
+/**
+ * 안경 감지 (브라우저 안에서, 간단한 경계선 검사)
+ * 안경테는 콧대 위 브리지, 눈 아래 테두리에서 가로로 길게 이어진 진한 경계선을 만듦.
+ * 각 부위에서 "가장 진한 가로 경계선 한 줄"의 세기를 볼 경계선 세기와 비교함.
+ */
+function glassesScore(src: HTMLCanvasElement, P: (ids: number[]) => Pt[], faceW: number): number {
+  const ctx = src.getContext("2d", { willReadFrequently: true })!;
+  const [rIn, lIn, rOut, lOut, rTop, lTop, rBot, lBot, cheekR, cheekL] = P([133, 362, 33, 263, 159, 386, 145, 374, 50, 280]);
+  const d = Math.max(1, Math.round(faceW / 160));
+  // 사각형 안에서 행마다 세로 밝기 변화(|위-아래|) 평균 → 가장 센 두 줄 평균
+  const rowEdge = (x0: number, x1: number, y0: number, y1: number) => {
+    const X0 = Math.max(0, Math.round(x0));
+    const Y0 = Math.max(d, Math.round(y0));
+    const w = Math.max(1, Math.min(src.width, Math.round(x1)) - X0);
+    const h = Math.max(1, Math.min(src.height - d, Math.round(y1)) - Y0);
+    const img = ctx.getImageData(X0, Y0 - d, w, h + 2 * d).data;
+    const g = (x: number, y: number) => {
+      const i = (y * w + x) * 4;
+      return 0.299 * img[i] + 0.587 * img[i + 1] + 0.114 * img[i + 2];
+    };
+    const rows: number[] = [];
+    for (let y = d; y < h + d; y++) {
+      let sum = 0;
+      for (let x = 0; x < w; x++) sum += Math.abs(g(x, y + d) - g(x, y - d));
+      rows.push(sum / w);
+    }
+    rows.sort((a, b) => b - a);
+    return (rows[0] + (rows[1] ?? rows[0])) / 2;
+  };
+  const gap = lIn.x - rIn.x;
+  const eyeTop = Math.min(rTop.y, lTop.y);
+  const eyeY = (rIn.y + lIn.y) / 2;
+  // 콧대 위 브리지 (눈썹 사이 아래쪽 ~ 눈 안쪽 끝 높이)
+  const bridge = rowEdge(rIn.x + gap * 0.3, lIn.x - gap * 0.3, eyeTop - faceW * 0.06, eyeY + faceW * 0.03);
+  // 눈 아래 테두리 (양쪽 중 약한 쪽: 안경은 양쪽 다 있음)
+  const under = (o: Pt, i: Pt, b: Pt) => rowEdge(Math.min(o.x, i.x), Math.max(o.x, i.x), b.y + faceW * 0.035, b.y + faceW * 0.13);
+  const rim = Math.min(under(rOut, rIn, rBot), under(lOut, lIn, lBot));
+  // 기준: 양 볼 피부 (너무 매끈한 사진에서 비율이 튀지 않게 바닥값 3)
+  const r = faceW * 0.05;
+  const ref = Math.max(3, (rowEdge(cheekR.x - r, cheekR.x + r, cheekR.y - r, cheekR.y + r) + rowEdge(cheekL.x - r, cheekL.x + r, cheekL.y - r, cheekL.y + r)) / 2);
+  // 안경이면 브리지와 아래 테두리가 둘 다 진함 (눈 밑 그늘만으로는 안 걸리게 약한 쪽으로 판정)
+  return Math.min(bridge, rim) / ref;
+}
+const GLASSES_LIMIT = 7; // 테스트: 안경 없음 2~4, 안경(굵은·얇은 테) 11 이상
 
 export async function extractFace(file: File): Promise<Extracted> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -303,5 +355,6 @@ export async function extractFace(file: File): Promise<Extracted> {
     cutCell(src, "mouth", units, faceBox, oval, feather),
     makeBase(src, parts, P(IDX.skin), oval, faceBox, layout, feather * 1.5),
   ]);
-  return { base: made.base, eyes, nose, mouth, skin: made.color, yaw, layout };
+  const gs = glassesScore(src, P, faceW);
+  return { base: made.base, eyes, nose, mouth, skin: made.color, yaw, layout, glasses: gs > GLASSES_LIMIT, glassesScore: gs };
 }
