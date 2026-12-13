@@ -21,7 +21,7 @@
 
 ### 1. Supabase
 1. 대시보드 **SQL Editor** 에 `supabase/schema.sql` 내용을 붙여 넣고 실행합니다. 테이블과 비공개 버킷 `photos`, `face-parts` 가 만들어집니다 (여러 번 실행해도 안전).
-2. **Project Settings → API Keys** 에서 publishable(anon) 키와 secret(service_role) 키를 확인합니다.
+2. **Project Settings → API Keys** 에서 secret(service_role) 키를 확인합니다 (로그인이 없어 publishable 키는 쓰지 않음).
 3. 로컬 개발용 `.env.local`:
    ```bash
    cp .env.example .env.local   # 값 채우기
