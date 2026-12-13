@@ -21,6 +21,16 @@ create table if not exists public.devices (
 );
 alter table public.devices enable row level security;
 
+-- 얼굴 조각의 한글 이름 (저장소 파일 이름은 로마자: eyes/honggildong--1a2b3c4d.png)
+create table if not exists public.face_parts (
+  path text primary key,
+  kind text not null check (kind in ('eyes', 'nose', 'mouth')),
+  name text not null check (char_length(name) between 1 and 20),
+  device_id text not null,
+  updated_at timestamptz not null default now()
+);
+alter table public.face_parts enable row level security;
+
 -- 관리자용 (SQL Editor 에서): 같은 기기에서 쓴 촉구문 묶어 보기
 drop view if exists public.signature_authors;
 create or replace view public.signature_authors with (security_invoker = true) as

@@ -38,7 +38,8 @@ export default function NicknameForm({ next, initial }: { next: string; initial:
       </div>
       <div className="field">
         <label htmlFor="nick">닉네임</label>
-        <input id="nick" className="input" value={nickname} maxLength={NICK_MAX} onChange={(e) => setNickname(e.target.value)} placeholder="예: 퇴임요정" autoFocus />
+        <input id="nick" className="input" value={nickname} maxLength={NICK_MAX} onChange={(e) => setNickname(e.target.value)} placeholder="예: 홍길동, 홍길동(3기)" autoFocus />
+        <span className="hint">누가 썼는지 바로 알 수 있게 실명이나 다들 아는 별명으로 적어 주세요.</span>
         <span className="hint" style={{ textAlign: "right" }}>{nickname.trim().length} / {NICK_MAX}자</span>
       </div>
       {error && <p className="error">{error}</p>}
