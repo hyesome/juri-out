@@ -12,6 +12,8 @@ create table if not exists public.signatures (
 -- 작성자 구분: 기기별 익명 ID (로그인 없음). 이미 테이블을 만든 경우를 위한 추가 (여러 번 실행해도 안전)
 alter table public.signatures add column if not exists device_id text;
 create index if not exists signatures_device_id_idx on public.signatures(device_id);
+-- 글 비밀번호 (수정·삭제할 때 확인). scrypt 해시만 저장
+alter table public.signatures add column if not exists password_hash text;
 
 -- 기기별 닉네임 (첫 방문 때 정함). 관리자 확인용
 create table if not exists public.devices (

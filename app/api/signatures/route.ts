@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { db, PHOTO_BUCKET } from "@/lib/supabase";
 import { deviceId } from "@/lib/device-server";
-import { MESSAGE_MAX, NAME_MAX, PHOTO_BYTES_MAX, PHOTO_MAX } from "@/lib/limits";
+import { MESSAGE_MAX, NAME_MAX, PASSWORD_MAX, PASSWORD_MIN, PHOTO_BYTES_MAX, PHOTO_MAX } from "@/lib/limits";
+import { hashPassword } from "@/lib/password";
 
 const ALLOWED = new Map([
   ["image/webp", "webp"],
@@ -18,10 +19,13 @@ export async function POST(request: Request) {
   if (!form) return bad("잘못된 요청입니다.");
   const name = String(form.get("name") ?? "").trim();
   const message = String(form.get("message") ?? "").trim();
+  const password = String(form.get("password") ?? "");
   const photos = form.getAll("photos").filter((v): v is File => v instanceof File);
 
   if (!name || name.length > NAME_MAX) return bad(`서명인은 1~${NAME_MAX}자로 적어 주세요.`);
   if (!message || message.length > MESSAGE_MAX) return bad(`촉구문은 1~${MESSAGE_MAX}자로 적어 주세요.`);
+  if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX)
+    return bad(`비밀번호는 ${PASSWORD_MIN}~${PASSWORD_MAX}자로 정해 주세요.`);
   if (photos.length > PHOTO_MAX) return bad(`사진은 최대 ${PHOTO_MAX}장까지예요.`);
   for (const p of photos) {
     if (!ALLOWED.has(p.type)) return bad("사진 형식을 읽을 수 없어요.");
@@ -30,7 +34,7 @@ export async function POST(request: Request) {
 
   let sig: { id: number } | null = null;
   try {
-    const res = await db().from("signatures").insert({ name, message, device_id: device }).select("id").single();
+    const res = await db().from("signatures").insert({ name, message, device_id: device, password_hash: hashPassword(password) }).select("id").single();
     sig = res.error ? null : res.data;
   } catch {
     sig = null; // 환경 변수 누락 등

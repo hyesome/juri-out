@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSignature } from "@/lib/signatures";
+import { deviceId } from "@/lib/device-server";
+import OwnerActions from "./OwnerActions";
 import styles from "./detail.module.css";
 
 export const dynamic = "force-dynamic";
@@ -9,9 +11,9 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const num = Number(id);
   if (!Number.isInteger(num)) notFound();
-  const found = await getSignature(num);
+  const found = await getSignature(num, await deviceId());
   if (!found) notFound();
-  const { sig, no, prevId, nextId } = found;
+  const { sig, no, prevId, nextId, mine, hasPassword } = found;
   const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" }).format(new Date(sig.createdAt));
 
   return (
@@ -45,6 +47,7 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
             촉구인 <b className="display" style={{ fontSize: 24 }}>{sig.name}</b>
           </span>
         </footer>
+        {(hasPassword || mine) && <OwnerActions id={sig.id} needsPassword={hasPassword} />}
         <nav className={styles.pager}>
           {prevId ? <Link href={`/sign/${prevId}`} className="btn ghost sm">← 이전</Link> : <span />}
           {nextId ? <Link href={`/sign/${nextId}`} className="btn ghost sm">다음 →</Link> : <span />}
