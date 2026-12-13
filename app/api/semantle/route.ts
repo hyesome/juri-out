@@ -4,7 +4,7 @@ import { normalize, todayPuzzle } from "@/lib/semantle";
 export const dynamic = "force-dynamic";
 
 // GET: 오늘 퍼즐 정보 (정답은 보내지 않음)
-// POST {guess} → 유사도/순위, POST {giveUp:true} → 정답, POST {hint:n} → n위 단어
+// POST {guess} → 유사도/순위, POST {hint:n} → n위 단어 (정답 보기는 없음)
 export async function GET() {
   const t = await todayPuzzle();
   if (!t) return NextResponse.json({ ready: false });
@@ -14,8 +14,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const t = await todayPuzzle();
   if (!t) return NextResponse.json({ ready: false }, { status: 503 });
-  const body = (await request.json().catch(() => ({}))) as { guess?: string; giveUp?: boolean; hint?: number };
-  if (body.giveUp) return NextResponse.json({ answer: t.puzzle.answer });
+  const body = (await request.json().catch(() => ({}))) as { guess?: string; hint?: number };
   if (typeof body.hint === "number") {
     const rank = Math.max(1, Math.min(1000, Math.floor(body.hint)));
     const found = Object.entries(t.puzzle.words).find(([, [, r]]) => r === rank);
