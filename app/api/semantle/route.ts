@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const t = await todayPuzzle();
   if (!t) return NextResponse.json({ ready: false });
-  return NextResponse.json({ ready: true, no: t.no, top: t.puzzle.top });
+  return NextResponse.json({ ready: true, no: t.no, top: t.puzzle.top, test: !!t.test });
 }
 
 export async function POST(request: Request) {

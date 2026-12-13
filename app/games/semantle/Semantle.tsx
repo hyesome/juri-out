@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import styles from "./semantle.module.css";
 
-type Info = { ready: false } | { ready: true; no: number; top: [number, number, number] };
+type Info = { ready: false } | { ready: true; no: number; top: [number, number, number]; test?: boolean };
 type Guess = { n: number; word: string; similarity: number; rank: number; correct?: boolean };
 
-const KEY = (no: number) => `semantle-${no}`;
+const KEY = (no: number) => (no === 0 ? "semantle-test" : `semantle-${no}`);
 
 function RankCell({ g }: { g: Guess }) {
   if (g.correct) return <span className={styles.correct}>정답!</span>;
@@ -111,7 +111,7 @@ export default function Semantle() {
       </div>
       <div className="page">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", margin: "4px 0 6px" }}>
-          <h1 className="display" style={{ fontSize: 30, margin: 0 }}>서맨틀 {info?.ready ? `제${info.no}회` : ""}</h1>
+          <h1 className="display" style={{ fontSize: 30, margin: 0 }}>서맨틀 {info?.ready ? (info.test ? "테스트" : `제${info.no}회`) : ""}</h1>
           <span className="chip">시도 {guesses.length}회</span>
         </div>
         <p className="muted" style={{ fontSize: 13, margin: "0 0 14px" }}>뜻이 가까울수록 유사도가 높아요. 오늘의 비밀 단어를 맞혀 보세요.</p>
