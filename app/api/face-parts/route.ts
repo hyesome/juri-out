@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { currentUser, displayName } from "@/lib/auth-server";
 import { db, FACE_BUCKET, signUrls } from "@/lib/supabase";
 import type { FaceParts, Part } from "@/lib/face";
 
@@ -19,7 +20,7 @@ async function listFolder(folder: string): Promise<Part[]> {
   const paths = files.map((f) => `${folder}/${f.name}`);
   const urls = await signUrls(FACE_BUCKET, paths);
   return files
-    .map((f, i) => ({ url: urls[paths[i]], name: safeDecode(f.name.replace(/\.[^.]+$/, "")) }))
+    .map((f, i) => ({ url: urls[paths[i]], name: safeDecode(f.name.replace(/\.[^.]+$/, "").replace(/--[0-9a-f]{8}$/, "")) }))
     .filter((p) => p.url);
 }
 
@@ -31,4 +32,42 @@ export async function GET() {
   } catch {
     return NextResponse.json({ base: null, eyes: [], nose: [], mouth: [] } satisfies FaceParts);
   }
+}
+
+const KINDS = ["base", "eyes", "nose", "mouth"] as const;
+const MAX_BYTES = 3 * 1024 * 1024;
+
+function isAdmin(email: string | undefined) {
+  const admins = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return !!email && admins.includes(email.toLowerCase());
+}
+
+// 얼굴 조각 등록. 구글 로그인 필요, 바탕 얼굴(base)은 관리자(ADMIN_EMAILS)만.
+export async function POST(request: Request) {
+  const user = await currentUser();
+  if (!user) return NextResponse.json({ error: "구글 로그인 후 등록할 수 있어요." }, { status: 401 });
+  const form = await request.formData().catch(() => null);
+  if (!form) return NextResponse.json({ error: "잘못된 요청입니다." }, { status: 400 });
+  if (form.get("consent") !== "yes") return NextResponse.json({ error: "사진 사용 동의가 필요해요." }, { status: 400 });
+
+  const admin = isAdmin(user.email);
+  const name = (String(form.get("name") ?? "").trim() || displayName(user)).slice(0, 20);
+  const uploads: { kind: (typeof KINDS)[number]; file: File }[] = [];
+  for (const kind of KINDS) {
+    const f = form.get(kind);
+    if (!(f instanceof File)) continue;
+    if (kind === "base" && !admin) return NextResponse.json({ error: "바탕 얼굴은 관리자만 바꿀 수 있어요." }, { status: 403 });
+    if (f.type !== "image/png" || f.size > MAX_BYTES) return NextResponse.json({ error: "PNG 3MB 이하만 올릴 수 있어요." }, { status: 400 });
+    uploads.push({ kind, file: f });
+  }
+  if (!uploads.length) return NextResponse.json({ error: "올릴 조각이 없어요." }, { status: 400 });
+
+  const enc = encodeURIComponent(name).replace(/%/g, "@");
+  const saved: string[] = [];
+  for (const { kind, file } of uploads) {
+    const key = kind === "base" ? `base/base-${Date.now()}.png` : `${kind}/${enc}--${user.id.replace(/-/g, "").slice(0, 8)}.png`;
+    const { error } = await db().storage.from(FACE_BUCKET).upload(key, file, { contentType: "image/png", upsert: true });
+    if (!error) saved.push(kind);
+  }
+  return NextResponse.json({ saved, admin });
 }

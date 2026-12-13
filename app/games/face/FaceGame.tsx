@@ -178,7 +178,10 @@ export default function FaceGame() {
         {phase === "play" ? (
           <>
             <h1 className="display" style={{ fontSize: 28, margin: "4px 0 6px" }}>얘야 얼굴이 왜그러니</h1>
-            <p className="muted" style={{ fontSize: 14, margin: "0 0 16px" }}>눈 → 코 → 입 순서로 멈춤! 을 눌러 얼굴을 완성하세요.</p>
+            <p className="muted" style={{ fontSize: 14, margin: "0 0 16px" }}>
+              눈 → 코 → 입 순서로 멈춤! 을 눌러 얼굴을 완성하세요.{" "}
+              <Link href="/games/face/make" style={{ color: "var(--red)", fontWeight: 900, textDecoration: "underline" }}>내 얼굴 조각 등록 →</Link>
+            </p>
             <div className={styles.face}>
               {parts?.base ? (
                 // eslint-disable-next-line @next/next/no-img-element
