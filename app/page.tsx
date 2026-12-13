@@ -7,7 +7,7 @@ import { countSignatures } from "@/lib/signatures";
 export const dynamic = "force-dynamic";
 
 const NAV = [
-  { no: "01", href: "/sign", title: "퇴임 촉구 서명", desc: "롤링페이퍼에 촉구문을 남기세요" },
+  { no: "01", href: "/sign", title: "퇴임 촉구 서명", desc: "회장에게 남기고 싶은 말과 사진들을 남겨주세요" },
   { no: "02", href: "/evidence", title: "퇴임 촉구 근거 모음집", desc: "촉구 서명에 담긴 서주리 사진 모음" },
   { no: "03", href: "/games", title: "미니게임", desc: OPEN_GAMES.map((g) => g.title).join(" · ") },
 ];
