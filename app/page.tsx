@@ -30,18 +30,14 @@ export default async function Home() {
             <Link href="/nickname?next=/" style={{ textDecoration: "underline" }}>닉네임 바꾸기</Link>
           </p>
         )}
-        <p className="eyebrow">긴급 · 전원 필독</p>
-        <h1 className="display" style={{ fontSize: 52, margin: "10px 0 14px" }}>
-          서주리
-          <br />
-          <span style={{ color: "var(--red)" }}>회장 퇴임</span>
-          <br />
-          촉구한다!
+        <p className="eyebrow">함께 마음을 모아요</p>
+        <h1 className="display" style={{ fontSize: "min(7.6vw, 36px)", margin: "10px 0 14px", whiteSpace: "nowrap" }}>
+          서주리 <span style={{ color: "var(--red)" }}>회장 퇴임</span> 촉구한다!
         </h1>
         <p style={{ fontWeight: 700, lineHeight: 1.6, margin: 0 }}>
-          그동안 수고 많으셨습니다.
+          그동안 정말 수고 많으셨습니다.
           <br />
-          이제 그만 내려오시라는 뜻을 모아 전달합니다.
+          고마운 마음을 모아 전달합니다.
         </p>
       </section>
       <nav>
