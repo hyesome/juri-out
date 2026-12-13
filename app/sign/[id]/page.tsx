@@ -20,7 +20,10 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
     <main className={styles.wrap}>
       <div className="topbar">
         <Link href="/sign">← 목록으로</Link>
-        <span>촉구문 제{no}호</span>
+        <span className={styles.topRight}>
+          <span>촉구문 제{no}호</span>
+          {(hasPassword || mine) && <OwnerActions id={sig.id} needsPassword={hasPassword} />}
+        </span>
       </div>
       <div className="page">
         <h2 className="display" style={{ fontSize: 34, margin: "8px 0 22px" }}>
@@ -47,7 +50,6 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
             <b className="display" style={{ fontSize: 24 }}>{sig.name}</b> 님
           </span>
         </footer>
-        {(hasPassword || mine) && <OwnerActions id={sig.id} needsPassword={hasPassword} />}
         <nav className={styles.pager}>
           {prevId ? <Link href={`/sign/${prevId}`} className="btn ghost sm">← 이전 촉구문</Link> : <span />}
           {nextId ? <Link href={`/sign/${nextId}`} className="btn ghost sm">다음 촉구문 →</Link> : <span />}

@@ -42,11 +42,9 @@ export default function OwnerActions({ id, needsPassword }: { id: number; needsP
 
   return (
     <>
-      <div className={styles.owner}>
-        <button type="button" className="btn ghost sm" onClick={start}>
-          수정·삭제
-        </button>
-      </div>
+      <button type="button" className={styles.editBtn} onClick={start}>
+        수정·삭제
+      </button>
       {open && (
         <div className={styles.modalBack} onClick={() => !busy && setOpen(false)}>
           <form className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="pw-title" onSubmit={verify} onClick={(e) => e.stopPropagation()}>
