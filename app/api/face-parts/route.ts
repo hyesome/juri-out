@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { deviceId } from "@/lib/device-server";
 import { db, FACE_BUCKET, signUrls } from "@/lib/supabase";
-import type { FaceLayout, FaceParts, Part } from "@/lib/face";
+import type { FaceParts, Part } from "@/lib/face";
 import { romanize } from "@/lib/romanize";
+import { BASE_LAYOUT, BASE_URL } from "@/lib/face-base";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +15,7 @@ function safeDecode(s: string): string {
   }
 }
 
-// face-parts 버킷 구조: base/*, eyes/*, nose/*, mouth/*
+// face-parts 버킷 구조: eyes/*, nose/*, mouth/* (바탕은 레포의 public/face/base.png)
 // 파일 이름 = 로마자 이름--기기 (예: eyes/honggildong--1a2b3c4d.png). 한글 이름은 face_parts 표에 있음
 async function listFolder(folder: string): Promise<Part[]> {
   const { data } = await db().storage.from(FACE_BUCKET).list(folder, { limit: 200, sortBy: { column: "name", order: "asc" } });
@@ -32,29 +33,13 @@ async function partNames(paths: string[]): Promise<Record<string, string>> {
   return Object.fromEntries((data ?? []).map((r) => [r.path, r.name]));
 }
 
-// 가장 최근 바탕 얼굴의 칸 위치 (base/base-<시각>.json)
-async function baseLayout(): Promise<FaceLayout | null> {
-  const { data } = await db().storage.from(FACE_BUCKET).list("base", { limit: 200, sortBy: { column: "name", order: "asc" } });
-  const pngs = (data ?? []).filter((f) => /\.(png|jpe?g|webp)$/i.test(f.name));
-  const latest = pngs.at(-1);
-  if (!latest) return null;
-  const json = latest.name.replace(/\.[^.]+$/, ".json");
-  if (!(data ?? []).some((f) => f.name === json)) return null;
-  const { data: blob } = await db().storage.from(FACE_BUCKET).download(`base/${json}`);
-  try {
-    return blob ? (JSON.parse(await blob.text()) as FaceLayout) : null;
-  } catch {
-    return null;
-  }
-}
-
 export async function GET() {
   try {
-    const [base, eyes, nose, mouth] = await Promise.all(["base", "eyes", "nose", "mouth"].map(listFolder));
-    const body: FaceParts = { base: base.at(-1)?.url ?? null, layout: await baseLayout(), eyes, nose, mouth };
+    const [eyes, nose, mouth] = await Promise.all(["eyes", "nose", "mouth"].map(listFolder));
+    const body: FaceParts = { base: BASE_URL, layout: BASE_LAYOUT, eyes, nose, mouth };
     return NextResponse.json(body);
   } catch {
-    return NextResponse.json({ base: null, eyes: [], nose: [], mouth: [] } satisfies FaceParts);
+    return NextResponse.json({ base: BASE_URL, layout: BASE_LAYOUT, eyes: [], nose: [], mouth: [] } satisfies FaceParts);
   }
 }
 

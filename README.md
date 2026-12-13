@@ -39,7 +39,7 @@
 select * from signature_authors order by last_at desc;   -- 기기별 닉네임, 작성 수, 서명인 이름들
 ```
 
-- 관리자 기능(얼굴 게임 바탕 바꾸기)은 환경 변수 `ADMIN_CODE` 를 아는 사람만 쓸 수 있습니다.
+- 관리자 코드 `ADMIN_CODE` 는 운영자용으로 남겨 둡니다 (얼굴 게임 바탕은 웹에서 바꾸지 않음).
 - 개인정보처리방침은 `/privacy` 에 있고(입장 코드 없이 열림), 문의처는 `PRIVACY_CONTACT` 로 표시합니다.
 
 ### 3. Vercel + 자동 배포 (GitHub Actions)
@@ -90,17 +90,16 @@ update signature_photos set hidden = true where id = 34;    -- 사진 한 장만
 - 고개가 기울어진 사진은 두 눈이 수평이 되게 돌려서 자르고, 옆으로 돌아간 사진(코가 얼굴 가운데에서 8% 넘게 벗어남)은 받지 않습니다.
 - 얼굴 인식은 MediaPipe Face Landmarker 로 **브라우저 안에서만** 하고, 원본 사진은 서버로 보내지 않습니다. 잘라 낸 조각만 올라갑니다.
 - 등록할 때는 조각 이름과 사용 동의 체크가 필요합니다(로그인 없음). 같은 기기·같은 이름은 한 세트이고, 다시 올리면 덮어씁니다.
-- 참가자의 얼굴형은 올리지 않습니다. **게임 바탕(서주리 회장 얼굴형)은 하나로 고정**이고 웹에서는 바꿀 수 없습니다. 처음 한 번만 아래 스크립트로 올립니다.
+- 참가자의 얼굴형은 올리지 않습니다. **게임 바탕(서주리 회장 얼굴형)은 하나로 고정**입니다. 눈썹만 남기고 눈·코·입을 지운 이미지를 레포의 `public/face/base.png` 로 두고, 칸 위치는 `lib/face-base.ts` 에 있습니다 (원본 정면 사진에서 잰 값). 원본 사진은 레포에 넣지 않습니다.
 - wasm 과 모델 파일은 `npm install` 때 `scripts/copy-mediapipe.mjs` 가 `public/mediapipe/` 로 준비합니다 (깃에는 안 올라감).
 
-터미널로 직접 올리고 싶다면:
+눈·코·입 조각을 터미널로 직접 올리고 싶다면:
 
 ```bash
-node --env-file=.env.local scripts/upload-face.mjs base  ./바탕.png
 node --env-file=.env.local scripts/upload-face.mjs eyes  ./눈.png  "홍길동"
 ```
 
-- 바탕 위 눈·코·입 자리는 `lib/face.ts` 의 `FACE_LAYOUT` 비율이고, 조각 만들기가 이 자리에 맞춰 바탕을 자릅니다.
+- 바탕 위 눈·코·입 자리는 `lib/face-base.ts` 의 `BASE_LAYOUT` 비율입니다.
 - 조각이 아직 없으면 그림 조각(샘플)으로 게임이 돌아갑니다.
 
 ### 서맨틀
