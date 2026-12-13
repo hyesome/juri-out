@@ -1,12 +1,14 @@
-import { listSignatures } from "@/lib/signatures";
+import { deviceId } from "@/lib/device-server";
+import { listSignatures, mySignatureId } from "@/lib/signatures";
 import SignBoard from "./SignBoard";
 
 export const dynamic = "force-dynamic";
 
 export default async function SignPage() {
-  const sigs = await listSignatures();
+  const [sigs, mine] = await Promise.all([listSignatures(), deviceId().then(mySignatureId).catch(() => null)]);
   return (
     <SignBoard
+      mineId={mine}
       items={sigs.map((s) => ({
         id: s.id,
         name: s.name,

@@ -6,7 +6,7 @@ import styles from "./sign.module.css";
 
 type Item = { id: number; name: string; message: string; photos: string[]; date: string };
 
-export default function SignBoard({ items }: { items: Item[] }) {
+export default function SignBoard({ items, mineId }: { items: Item[]; mineId: number | null }) {
   const [collapsed, setCollapsed] = useState(false);
 
   return (
@@ -59,7 +59,7 @@ export default function SignBoard({ items }: { items: Item[] }) {
       </div>
 
       <div className="cta-bar">
-        <Link href="/sign/write" className="btn">서명하러 가기</Link>
+        <Link href="/sign/write" className="btn">{mineId ? "내 촉구문 수정하기" : "서명하러 가기"}</Link>
       </div>
     </main>
   );

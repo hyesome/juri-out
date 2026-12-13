@@ -78,3 +78,28 @@ export async function listEvidence(): Promise<EvidencePhoto[]> {
   const sigs = await listSignatures();
   return sigs.flatMap((s) => s.photos.map((url) => ({ url, signatureId: s.id, name: s.name, createdAt: s.createdAt })));
 }
+
+/** 이 기기에서 쓴 촉구문 (1인 1개). 수정 화면에서 씀 */
+export type MySignature = { id: number; name: string; message: string; photos: { id: number; url: string }[] };
+
+export async function mySignature(device: string | null): Promise<MySignature | null> {
+  if (!device) return null;
+  const { data, error } = await db()
+    .from("signatures")
+    .select("id, name, message, signature_photos(id, path, hidden)")
+    .eq("device_id", device)
+    .eq("hidden", false)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error || !data?.length) return null;
+  const r = data[0] as { id: number; name: string; message: string; signature_photos: { id: number; path: string; hidden: boolean }[] };
+  const photos = r.signature_photos.filter((p) => !p.hidden).sort((a, b) => a.id - b.id);
+  const urls = await signUrls(PHOTO_BUCKET, photos.map((p) => p.path));
+  return { id: r.id, name: r.name, message: r.message, photos: photos.map((p) => ({ id: p.id, url: urls[p.path] })).filter((p) => p.url) };
+}
+
+export async function mySignatureId(device: string | null): Promise<number | null> {
+  if (!device) return null;
+  const { data } = await db().from("signatures").select("id").eq("device_id", device).eq("hidden", false).limit(1);
+  return (data?.[0]?.id as number | undefined) ?? null;
+}

@@ -5,25 +5,32 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { compressImage } from "@/lib/image";
 import { MESSAGE_MAX, NAME_MAX, PHOTO_MAX } from "@/lib/limits";
+import type { MySignature } from "@/lib/signatures";
 import styles from "./write.module.css";
 
 type Picked = { blob: Blob; url: string };
 
-export default function WriteForm() {
+export default function WriteForm({ existing }: { existing: MySignature | null }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
+  const editing = !!existing;
+  const [name, setName] = useState(existing?.name ?? "");
+  const [message, setMessage] = useState(existing?.message ?? "");
+  // 수정할 때: 이미 올린 사진 중 남길 것
+  const [kept, setKept] = useState(existing?.photos ?? []);
+  const removed = (existing?.photos ?? []).filter((p) => !kept.some((k) => k.id === p.id));
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => () => photos.forEach((p) => URL.revokeObjectURL(p.url)), [photos]);
   // 이 기기에서 마지막으로 쓴 서명인 이름 불러오기
-  useEffect(() => setName(localStorage.getItem("juri-name") ?? ""), []);
+  useEffect(() => {
+    if (!existing) setName(localStorage.getItem("juri-name") ?? "");
+  }, [existing]);
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files ?? []).slice(0, PHOTO_MAX - photos.length);
+    const files = Array.from(e.target.files ?? []).slice(0, PHOTO_MAX - kept.length - photos.length);
     e.target.value = "";
     if (!files.length) return;
     setError("");
@@ -52,8 +59,16 @@ export default function WriteForm() {
     fd.set("name", name.trim());
     fd.set("message", message.trim());
     photos.forEach((p, i) => fd.append("photos", p.blob, `photo-${i}.${p.blob.type === "image/webp" ? "webp" : "jpg"}`));
-    const res = await fetch("/api/signatures", { method: "POST", body: fd });
+    removed.forEach((p) => fd.append("removePhotos", String(p.id)));
+    const res = await fetch("/api/signatures", { method: editing ? "PUT" : "POST", body: fd });
     const json = await res.json().catch(() => ({}));
+    if (res.status === 409) {
+      // 다른 탭 등에서 이미 썼으면 수정 화면으로
+      setError(json.error);
+      setBusy(false);
+      router.refresh();
+      return;
+    }
     if (!res.ok) {
       setError(json.error ?? "제출하지 못했어요. 잠시 후 다시 시도해 주세요.");
       setBusy(false);
@@ -68,7 +83,7 @@ export default function WriteForm() {
     <main>
       <div className="topbar">
         <Link href="/sign">← 서명부로</Link>
-        <span>촉구문 작성</span>
+        <span>{editing ? "내 촉구문 수정" : "촉구문 작성"}</span>
       </div>
       <form className="page" onSubmit={submit}>
         <h1 className="display" style={{ fontSize: 32, margin: "6px 0 24px" }}>
@@ -76,7 +91,9 @@ export default function WriteForm() {
           <br />
           <span style={{ color: "var(--red)" }}>촉구합니다!</span>
         </h1>
-
+        <p className="hint" style={{ margin: "-12px 0 20px" }}>
+          {editing ? "촉구문은 한 사람에 하나예요. 이미 쓴 글을 고칠 수 있어요." : "촉구문은 한 사람에 하나만 쓸 수 있어요. 나중에 고칠 수 있어요."}
+        </p>
 
         <div className="field">
           <label htmlFor="name">서명인</label>
@@ -92,6 +109,13 @@ export default function WriteForm() {
         <div className="field">
           <label>사진 (선택 · 여러 장 가능)</label>
           <div className={styles.photos}>
+            {kept.map((p) => (
+              <div key={p.id} className={styles.photo}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.url} alt="" />
+                <button type="button" onClick={() => setKept((prev) => prev.filter((k) => k.id !== p.id))} aria-label="사진 빼기">×</button>
+              </div>
+            ))}
             {photos.map((p, i) => (
               <div key={p.url} className={styles.photo}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -99,7 +123,7 @@ export default function WriteForm() {
                 <button type="button" onClick={() => removePhoto(i)} aria-label="사진 빼기">×</button>
               </div>
             ))}
-            {photos.length < PHOTO_MAX && (
+            {kept.length + photos.length < PHOTO_MAX && (
               <button type="button" className={styles.add} onClick={() => fileRef.current?.click()}>
                 <span>＋</span>
                 사진 첨부
@@ -115,7 +139,7 @@ export default function WriteForm() {
         {error && <p className="error">{error}</p>}
         <div className="cta-bar">
           <button className="btn" disabled={busy || !name.trim() || !message.trim()}>
-            {busy ? "접수 중…" : "서명 제출하기"}
+            {busy ? (editing ? "고치는 중…" : "접수 중…") : editing ? "수정 완료" : "서명 제출하기"}
           </button>
         </div>
       </form>
