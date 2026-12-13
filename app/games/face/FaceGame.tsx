@@ -26,6 +26,7 @@ export default function FaceGame() {
   const [phase, setPhase] = useState<"play" | "result">("play");
   const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
   const [notice, setNotice] = useState("");
+  const [skin, setSkin] = useState("#f1d2bd");
   const reels = useRef<Reel[]>(KINDS.map(() => ({ offset: Math.random() * 10, stopping: null, result: null })));
   const strips = useRef<(HTMLDivElement | null)[]>([]);
 
@@ -42,6 +43,30 @@ export default function FaceGame() {
       )
       .catch(() => setParts({ base: null, ...SAMPLE_PARTS }));
   }, []);
+
+  // 바탕 구멍 뒤에 깔 피부색: 바탕 사진의 볼 부분에서 뽑음
+  useEffect(() => {
+    if (!parts?.base) return;
+    loadImage(parts.base)
+      .then((img) => {
+        const c = document.createElement("canvas");
+        c.width = img.width;
+        c.height = img.height;
+        const ctx = c.getContext("2d")!;
+        ctx.drawImage(img, 0, 0);
+        // 양 볼(코 구멍 옆, 눈 구멍 아래)의 평균색
+        const px = (x: number, y: number) => ctx.getImageData(Math.round(img.width * x) - 4, Math.round(img.height * y) - 4, 8, 8).data;
+        const all = [...px(0.3, 0.625), ...px(0.7, 0.625)];
+        const avg = [0, 1, 2].map((k) => {
+          let sum = 0;
+          let n = 0;
+          for (let i = k; i < all.length; i += 4) if (all[i - k + 3] > 200) (sum += all[i]), n++;
+          return n ? Math.round(sum / n) : 220;
+        });
+        setSkin(`rgb(${avg[0]}, ${avg[1]}, ${avg[2]})`);
+      })
+      .catch(() => {});
+  }, [parts?.base]);
 
   // 릴 애니메이션: offset 단위는 '칸'
   useEffect(() => {
@@ -110,14 +135,10 @@ export default function FaceGame() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     const fw = W - pad * 2;
     const fh = H - pad * 2;
-    if (parts.base) {
-      const base = await loadImage(parts.base);
-      const s = Math.max(fw / base.width, fh / base.height);
-      const sw = fw / s;
-      const sh = fh / s;
-      ctx.drawImage(base, (base.width - sw) / 2, (base.height - sh) / 2, sw, sh, pad, pad, fw, fh);
-    } else {
-      ctx.fillStyle = "#f1d2bd";
+    // 피부색 바탕 → 눈코입 조각 → 구멍 뚫린 얼굴형 순서로 겹침
+    ctx.fillStyle = skin;
+    if (parts.base) ctx.fillRect(pad, pad, fw, fh);
+    else {
       ctx.beginPath();
       ctx.ellipse(W / 2, H / 2, fw * 0.42, fh * 0.46, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -134,6 +155,13 @@ export default function FaceGame() {
       const s = Math.min(bw / img.width, bh / img.height);
       ctx.drawImage(img, bx + (bw - img.width * s) / 2, by + (bh - img.height * s) / 2, img.width * s, img.height * s);
     }
+    if (parts.base) {
+      const base = await loadImage(parts.base);
+      const s = Math.max(fw / base.width, fh / base.height);
+      const sw = fw / s;
+      const sh = fh / s;
+      ctx.drawImage(base, (base.width - sw) / 2, (base.height - sh) / 2, sw, sh, pad, pad, fw, fh);
+    }
     ctx.lineWidth = 8;
     ctx.strokeStyle = "#111";
     ctx.strokeRect(pad, pad, fw, fh);
@@ -147,7 +175,7 @@ export default function FaceGame() {
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
     if (blob) setPng({ blob, url: URL.createObjectURL(blob) });
     setPhase("result");
-  }, [parts, results]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [parts, results, skin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function download() {
     if (!png) return;
@@ -182,13 +210,8 @@ export default function FaceGame() {
               눈 → 코 → 입 순서로 멈춤! 을 눌러 얼굴을 완성하세요.{" "}
               <Link href="/games/face/make" style={{ color: "var(--red)", fontWeight: 900, textDecoration: "underline" }}>내 얼굴 조각 등록 →</Link>
             </p>
-            <div className={styles.face}>
-              {parts?.base ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={parts.base} alt="서주리 얼굴형" className={styles.base} crossOrigin="anonymous" />
-              ) : (
-                <div className={styles.baseFallback} />
-              )}
+            <div className={styles.face} style={parts?.base ? { background: skin } : undefined}>
+              {!parts?.base && <div className={styles.baseFallback} />}
               {parts &&
                 KINDS.map((k, i) => {
                   const L = FACE_LAYOUT[k];
@@ -196,7 +219,7 @@ export default function FaceGame() {
                   return (
                     <div
                       key={k}
-                      className={`${styles.slot} ${i === nextReel ? styles.active : ""} ${results[i] !== null ? styles.done : ""}`}
+                      className={`${styles.slot} ${parts.base ? styles.under : ""}`}
                       style={{ left: `${L.left * 100}%`, top: `${L.top * 100}%`, width: `${L.width * 100}%`, height: `${L.height * 100}%` }}
                     >
                       <div ref={(el) => { strips.current[i] = el; }} className={styles.strip} style={{ width: `${list.length * 2 * 100}%` }}>
@@ -206,6 +229,22 @@ export default function FaceGame() {
                         ))}
                       </div>
                     </div>
+                  );
+                })}
+              {parts?.base && (
+                // 눈코입 자리가 투명하게 뚫린 얼굴형을 맨 위에 덮음
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={parts.base} alt="서주리 얼굴형" className={styles.base} crossOrigin="anonymous" />
+              )}
+              {parts &&
+                KINDS.map((k, i) => {
+                  const L = FACE_LAYOUT[k];
+                  return (
+                    <div
+                      key={`f-${k}`}
+                      className={`${styles.frame} ${i === nextReel ? styles.active : ""} ${results[i] !== null ? styles.done : ""}`}
+                      style={{ left: `${L.left * 100}%`, top: `${L.top * 100}%`, width: `${L.width * 100}%`, height: `${L.height * 100}%` }}
+                    />
                   );
                 })}
               {!parts?.base && parts && <span className={styles.noBase}>회장님 얼굴 사진 등록 전이라 그림으로 보여요</span>}

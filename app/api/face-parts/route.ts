@@ -34,7 +34,8 @@ export async function GET() {
   }
 }
 
-const KINDS = ["base", "eyes", "nose", "mouth"] as const;
+const KINDS = ["base", "face", "eyes", "nose", "mouth"] as const;
+const FOLDER: Record<(typeof KINDS)[number], string> = { base: "base", face: "faces", eyes: "eyes", nose: "nose", mouth: "mouth" };
 const MAX_BYTES = 3 * 1024 * 1024;
 
 function isAdmin(email: string | undefined) {
@@ -42,7 +43,8 @@ function isAdmin(email: string | undefined) {
   return !!email && admins.includes(email.toLowerCase());
 }
 
-// 얼굴 조각 등록. 구글 로그인 필요, 바탕 얼굴(base)은 관리자(ADMIN_EMAILS)만.
+// 얼굴 조각 등록. 구글 로그인 필요, 게임 바탕(base)은 관리자(ADMIN_EMAILS)만.
+// 참가자의 지운 얼굴형(face)은 faces/ 에 저장만 하고 게임에는 쓰지 않습니다.
 export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return NextResponse.json({ error: "구글 로그인 후 등록할 수 있어요." }, { status: 401 });
@@ -65,7 +67,7 @@ export async function POST(request: Request) {
   const enc = encodeURIComponent(name).replace(/%/g, "@");
   const saved: string[] = [];
   for (const { kind, file } of uploads) {
-    const key = kind === "base" ? `base/base-${Date.now()}.png` : `${kind}/${enc}--${user.id.replace(/-/g, "").slice(0, 8)}.png`;
+    const key = kind === "base" ? `base/base-${Date.now()}.png` : `${FOLDER[kind]}/${enc}--${user.id.replace(/-/g, "").slice(0, 8)}.png`;
     const { error } = await db().storage.from(FACE_BUCKET).upload(key, file, { contentType: "image/png", upsert: true });
     if (!error) saved.push(kind);
   }

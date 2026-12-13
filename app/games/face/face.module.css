@@ -1,10 +1,12 @@
 .face { position: relative; width: 100%; aspect-ratio: 3 / 4; border: 3px solid var(--ink); background: #fff; overflow: hidden; margin-bottom: 14px; }
-.base { width: 100%; height: 100%; object-fit: cover; }
+.base { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .baseFallback { position: absolute; inset: 6% 8%; border-radius: 50%; background: #f1d2bd; }
 .noBase { position: absolute; bottom: 8px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 700; color: var(--muted); }
-.slot { position: absolute; overflow: hidden; outline: 2px dashed rgba(17, 17, 17, 0.35); background: rgba(255, 255, 255, 0.35); }
+.slot { position: absolute; overflow: hidden; background: rgba(255, 255, 255, 0.35); }
+.slot.under { background: transparent; }
+.frame { position: absolute; pointer-events: none; outline: 2px dashed rgba(17, 17, 17, 0.35); }
 .active { outline: 3px solid var(--red); }
-.done { outline: none; background: transparent; }
+.done { outline: none; }
 .strip { display: flex; height: 100%; will-change: transform; }
 .strip img { flex: 1 1 0; min-width: 0; height: 100%; object-fit: contain; user-select: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }

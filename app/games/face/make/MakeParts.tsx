@@ -6,7 +6,8 @@ import { signInWithGoogle } from "@/lib/auth-browser";
 import { extractFace, type Extracted } from "@/lib/face-extract";
 import styles from "./make.module.css";
 
-const LABELS: [keyof Extracted, string][] = [
+type ImgKey = "base" | "eyes" | "nose" | "mouth";
+const LABELS: [ImgKey, string][] = [
   ["base", "얼굴형"],
   ["eyes", "눈"],
   ["nose", "코"],
@@ -36,15 +37,23 @@ export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn
     try {
       const out = await extractFace(f);
       setParts(out);
-      setUrls(Object.fromEntries(Object.entries(out).map(([k, b]) => [k, URL.createObjectURL(b)])));
+      setUrls(Object.fromEntries(LABELS.map(([k]) => [k, URL.createObjectURL(out[k])])));
+      console.log("yaw", out.yaw.toFixed(3));
     } catch (err) {
       setParts(null);
-      setError(err instanceof Error && err.message === "NO_FACE" ? "얼굴을 찾지 못했어요. 정면이 잘 보이는 사진으로 다시 시도해 주세요." : "얼굴 인식 도구를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.");
+      const code = err instanceof Error ? err.message : "";
+      setError(
+        code === "NO_FACE"
+          ? "얼굴을 찾지 못했어요. 정면이 잘 보이는 사진으로 다시 시도해 주세요."
+          : code === "NOT_FRONTAL"
+            ? "고개가 옆으로 돌아가 있어요. 카메라를 정면으로 본 사진으로 다시 시도해 주세요."
+            : "얼굴 인식 도구를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+      );
     }
     setBusy("");
   }
 
-  function download(key: keyof Extracted, label: string) {
+  function download(key: ImgKey, label: string) {
     const a = document.createElement("a");
     a.href = urls[key];
     a.download = `${name || "얼굴"}-${label}.png`;
@@ -59,12 +68,15 @@ export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn
     fd.set("consent", consent ? "yes" : "no");
     fd.set("name", name.trim());
     if (asBase) fd.set("base", parts.base, "base.png");
-    else (["eyes", "nose", "mouth"] as const).forEach((k) => fd.set(k, parts[k], `${k}.png`));
+    else {
+      fd.set("face", parts.base, "face.png"); // 지운 얼굴형은 저장만 (게임 바탕은 관리자가 정한 것만)
+      (["eyes", "nose", "mouth"] as const).forEach((k) => fd.set(k, parts[k], `${k}.png`));
+    }
     const res = await fetch("/api/face-parts", { method: "POST", body: fd });
     const json = await res.json().catch(() => ({}));
     setBusy("");
     if (!res.ok) return setError(json.error ?? "등록하지 못했어요.");
-    setDone(asBase ? "바탕 얼굴을 바꿨어요!" : "눈·코·입 조각을 룰렛에 등록했어요!");
+    setDone(asBase ? "바탕 얼굴을 바꿨어요!" : "얼굴형과 눈·코·입 조각을 등록했어요! 눈·코·입은 룰렛에 바로 나와요.");
   }
 
   return (
@@ -125,7 +137,7 @@ export default function MakeParts({ loggedIn, defaultName, isAdmin }: { loggedIn
                   </label>
                   {done && <p style={{ color: "var(--red)", fontWeight: 900 }}>{done}</p>}
                   <button className="btn" onClick={upload} disabled={!consent || busy !== "" || !!done}>
-                    {busy === "upload" ? "등록 중…" : asBase ? "바탕 얼굴로 등록" : "눈·코·입 조각 등록"}
+                    {busy === "upload" ? "등록 중…" : asBase ? "바탕 얼굴로 등록" : "얼굴형 · 눈 · 코 · 입 등록"}
                   </button>
                   {done && <Link href="/games/face" className="btn ghost sm" style={{ marginTop: 12 }}>룰렛 돌리러 가기 →</Link>}
                 </>
