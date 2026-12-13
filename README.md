@@ -36,8 +36,13 @@
 1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → 프로젝트 만들기 → **OAuth 동의 화면** 설정 (외부, 앱 이름 "퇴임 촉구 본부").
 2. **사용자 인증 정보 → OAuth 클라이언트 ID 만들기** → 유형 "웹 애플리케이션".
    - 승인된 리디렉션 URI: `https://lfhwezkfehafcsudzkxk.supabase.co/auth/v1/callback`
-3. 발급된 클라이언트 ID / 보안 비밀을 Supabase **Authentication → Sign In / Providers → Google** 에 넣고 켭니다.
-4. Supabase **Authentication → URL Configuration**
+3. **Branding** (게시 상태를 '프로덕션'으로 바꿀 때 필요):
+   - 앱 이름 / 사용자 지원 이메일 / 개발자 연락처 이메일
+   - 앱 홈페이지: 배포 주소 (예: `https://juri-out.vercel.app`)
+   - 개인정보처리방침: `https://juri-out.vercel.app/privacy` (입장 코드 없이 열림, 문의처는 환경 변수 `PRIVACY_CONTACT`)
+   - 이름·이메일만 쓰는 기본 범위라 구글 심사 없이 바로 프로덕션으로 바꿀 수 있습니다.
+4. 발급된 클라이언트 ID / 보안 비밀을 Supabase **Authentication → Sign In / Providers → Google** 에 넣고 켭니다.
+5. Supabase **Authentication → URL Configuration**
    - Site URL: 배포 주소 (예: `https://juri-out.vercel.app`)
    - Redirect URLs: `https://juri-out.vercel.app/auth/callback`, `http://localhost:3000/auth/callback`, 미리보기용 `https://*-<vercel팀>.vercel.app/auth/callback`
 

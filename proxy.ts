@@ -6,7 +6,8 @@ export async function proxy(request: NextRequest) {
   // 1) 입장 코드 게이트 (ACCESS_CODE 가 비어 있으면 꺼짐)
   const code = process.env.ACCESS_CODE;
   const path = request.nextUrl.pathname;
-  const open = path === "/enter" || path.startsWith("/api/enter") || path.startsWith("/auth/");
+  // 입장 코드 없이 열리는 곳: 입장 화면, 로그인 콜백, 개인정보처리방침(구글 OAuth 심사용)
+  const open = path === "/enter" || path === "/privacy" || path.startsWith("/api/enter") || path.startsWith("/auth/");
   if (code && !open) {
     const cookie = request.cookies.get(GATE_COOKIE)?.value;
     if (!cookie || cookie !== (await gateToken(code))) {
