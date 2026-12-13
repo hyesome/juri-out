@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSignature } from "@/lib/signatures";
+import { deviceId } from "@/lib/device-server";
+import OwnerActions from "./OwnerActions";
 import styles from "./detail.module.css";
 
 export const dynamic = "force-dynamic";
@@ -9,19 +11,20 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
   const { id } = await params;
   const num = Number(id);
   if (!Number.isInteger(num)) notFound();
-  const found = await getSignature(num);
+  const found = await getSignature(num, await deviceId());
   if (!found) notFound();
-  const { sig, no, prevId, nextId } = found;
+  const { sig, no, prevId, nextId, mine, hasPassword } = found;
   const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric" }).format(new Date(sig.createdAt));
 
   return (
     <main className={styles.wrap}>
       <div className="topbar">
         <Link href="/sign">← 목록으로</Link>
-        <span>촉구문 제{no}호</span>
+        {(hasPassword || mine) ? <OwnerActions id={sig.id} needsPassword={hasPassword} /> : <span />}
       </div>
       <div className="page">
-        <h2 className="display" style={{ fontSize: 34, margin: "8px 0 22px" }}>
+        <p className="eyebrow" style={{ margin: "8px 0 6px" }}>촉구문 제{no}호</p>
+        <h2 className="display" style={{ fontSize: 34, margin: "0 0 22px" }}>
           서주리의 회장 퇴임을
           <br />
           <span style={{ color: "var(--red)" }}>촉구합니다!</span>
@@ -46,8 +49,8 @@ export default async function SignDetail({ params }: { params: Promise<{ id: str
           </span>
         </footer>
         <nav className={styles.pager}>
-          {prevId ? <Link href={`/sign/${prevId}`} className="btn ghost sm">← 이전</Link> : <span />}
-          {nextId ? <Link href={`/sign/${nextId}`} className="btn ghost sm">다음 →</Link> : <span />}
+          {prevId ? <Link href={`/sign/${prevId}`} className="btn ghost sm">← 이전 촉구문</Link> : <span />}
+          {nextId ? <Link href={`/sign/${nextId}`} className="btn ghost sm">다음 촉구문 →</Link> : <span />}
         </nav>
       </div>
     </main>

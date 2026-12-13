@@ -6,3 +6,40 @@
 .photo { width: 100%; border: 3px solid var(--ink); }
 .signer { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-top: 28px; padding-top: 14px; border-top: 3px solid var(--ink); }
 .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 28px; }
+
+.modalBack {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(17, 17, 17, 0.55);
+}
+
+.modal {
+  width: 100%;
+  max-width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
+}
+
+.modalBtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.editBtn {
+  border: 2px solid var(--paper) !important;
+  padding: 3px 8px !important;
+  font-size: 12px !important;
+  cursor: pointer;
+}
