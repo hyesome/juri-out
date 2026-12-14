@@ -98,7 +98,7 @@ export default function WriteForm({ edit }: { edit?: EditTarget }) {
     fd.set("message", message.trim());
     if (!edit || edit.needsPassword) fd.set("password", password);
     if (edit) edit.photos.filter((p) => !kept.some((k) => k.id === p.id)).forEach((p) => fd.append("removePhotos", String(p.id)));
-    photos.forEach((p, i) => fd.append("photos", p.blob, `photo-${i}.${p.blob.type === "image/webp" ? "webp" : "jpg"}`));
+    photos.forEach((p, i) => fd.append("photos", p.blob, `photo-${i}.jpg`));
     const res = await fetch(edit ? `/api/signatures/${edit.id}` : "/api/signatures", { method: edit ? "PATCH" : "POST", body: fd });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
