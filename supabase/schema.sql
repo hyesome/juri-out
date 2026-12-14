@@ -57,11 +57,32 @@ create index if not exists signature_photos_signature_id_idx on public.signature
 alter table public.signatures enable row level security;
 alter table public.signature_photos enable row level security;
 
+-- 얘야 얼굴이 왜그러니 모음집: 완성한 얼굴 (이미지는 photos 버킷 face/ 아래)
+create table if not exists public.faces (
+  id bigint generated always as identity primary key,
+  nickname text not null check (char_length(nickname) between 1 and 12),
+  path text not null,
+  device_id text not null,
+  hidden boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists faces_device_id_idx on public.faces(device_id);
+alter table public.faces enable row level security;
+
+-- 웃겨요(♥): 기기마다 얼굴 하나에 한 번
+create table if not exists public.face_likes (
+  face_id bigint not null references public.faces(id) on delete cascade,
+  device_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (face_id, device_id)
+);
+alter table public.face_likes enable row level security;
+
 -- 새 Supabase 프로젝트는 SQL로 만든 테이블을 API 역할에 자동으로 열어주지 않습니다.
 -- 서버(service_role)에만 권한을 줍니다. anon(브라우저 키)에는 주지 않습니다.
 grant usage on schema public to service_role;
 grant select, insert, update, delete
-  on public.signatures, public.signature_photos, public.devices
+  on public.signatures, public.signature_photos, public.devices, public.faces, public.face_likes
   to service_role;
 grant usage, select on all sequences in schema public to service_role;
 
