@@ -24,5 +24,7 @@
 .drop { width: 104px; height: 104px; flex: none; border: 3px solid var(--ink); background: var(--red); color: #fff; font-family: var(--display); font-size: 26px; box-shadow: 0 8px 0 var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .drop:active { transform: translateY(4px); box-shadow: 0 4px 0 var(--ink); }
 
-.finish { margin-top: auto; padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
-.finishRow { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.finish { margin-top: auto; padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.finishRow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.finishRow :global(.btn) { padding: 0 4px; white-space: nowrap; }
+.note { margin: 2px 0 0; font-size: 11px; color: var(--muted); text-align: center; }

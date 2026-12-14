@@ -1,0 +1,22 @@
+.head { padding: 16px 16px 0; }
+.title { font-size: 28px; line-height: 1.1; margin: 4px 0 12px; }
+.toggle { display: flex; width: max-content; border: 3px solid var(--ink); font-size: 13px; font-weight: 900; }
+.toggle a { padding: 6px 14px; background: #fff; color: var(--ink); }
+.toggle a.on { background: var(--ink); color: var(--paper); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 16px 110px; }
+.card { position: relative; display: block; min-width: 0; background: #fff; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); color: var(--ink); }
+.card img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-bottom: 3px solid var(--ink); }
+.rank { position: absolute; top: 6px; left: 6px; padding: 2px 6px; background: var(--red); color: #fff; border: 2px solid var(--ink); font-family: var(--display); font-size: 13px; }
+.meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; font-size: 12px; }
+.meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heart { color: var(--red); font-weight: 900; white-space: nowrap; }
+.empty { margin: 40px 16px; text-align: center; color: var(--muted); font-size: 14px; line-height: 1.7; }
+
+.detail { padding: 16px 24px 24px; display: flex; flex-direction: column; min-height: calc(100dvh - 48px); }
+.frame { border: 3px solid var(--ink); box-shadow: 5px 5px 0 var(--ink); background: #fff; }
+.frame img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; }
+.row { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+.like { display: flex; align-items: center; gap: 6px; padding: 6px 14px; border: 3px solid var(--red); background: #fff; color: var(--red); font-weight: 900; font-size: 15px; cursor: pointer; }
+.like.on { background: var(--red); color: #fff; }
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; padding-top: 24px; }
+.delBtn { border: 2px solid var(--paper) !important; padding: 3px 8px !important; font-size: 12px !important; cursor: pointer; }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BASE, MAX_SPEED, PIECES, START } from "@/lib/face-game";
 import styles from "./face.module.css";
@@ -42,8 +43,10 @@ export default function FaceGame() {
   const [placed, setPlaced] = useState<Pos[]>([]);
   const [held, setHeld] = useState<Pos>(START);
   const [knob, setKnob] = useState({ x: 0, y: 0 }); // -1~1
-  const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
+  const [png, setPng] = useState<{ blob: Blob; url: string; jpeg: Blob | null } | null>(null);
   const [notice, setNotice] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const router = useRouter();
 
   const heldRef = useRef<Pos>(START);
   const stickRef = useRef({ x: 0, y: 0 });
@@ -147,7 +150,9 @@ export default function FaceGame() {
         ctx.drawImage(await loadImage(p.src), pos.cx - p.w / 2, pos.cy - p.h / 2, p.w, p.h);
       }
       const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/png"));
-      if (alive && blob) setPng({ blob, url: URL.createObjectURL(blob) });
+      // 모음집에 올릴 때는 가벼운 JPEG 로 (휴대폰 갤러리에서도 열림)
+      const jpeg = await new Promise<Blob | null>((res) => c.toBlob(res, "image/jpeg", 0.85));
+      if (alive && blob) setPng({ blob, url: URL.createObjectURL(blob), jpeg });
     })().catch(() => setNotice("이미지를 만들지 못했어요. 다시 해 주세요."));
     return () => {
       alive = false;
@@ -189,13 +194,29 @@ export default function FaceGame() {
     }
   }
 
+  async function upload() {
+    if (!png?.jpeg || uploading) return;
+    setUploading(true);
+    setNotice("");
+    const form = new FormData();
+    form.append("image", new File([png.jpeg], "face.jpg", { type: "image/jpeg" }));
+    const res = await fetch("/api/faces", { method: "POST", body: form }).catch(() => null);
+    const json = res ? await res.json().catch(() => ({})) : {};
+    if (res?.ok && json.id) {
+      router.push(`/games/face/gallery/${json.id}?sort=new`);
+      return;
+    }
+    setNotice(json.error ?? "올리지 못했어요. 잠시 후 다시 시도해 주세요.");
+    setUploading(false);
+  }
+
   const current = PIECES[step];
 
   return (
     <main className={styles.wrap}>
       <div className="topbar">
         <Link href="/games">← 게임 목록</Link>
-        <span>얘야 얼굴이 왜그러니</span>
+        <Link href="/games/face/gallery" className="chip" style={{ padding: "3px 8px", fontSize: 12, border: "2px solid var(--paper)" }}>모음집 보기</Link>
       </div>
       <div className={styles.body}>
         <ol className={styles.steps} aria-label="놓을 순서">
@@ -223,7 +244,7 @@ export default function FaceGame() {
         </div>
 
         <p className={styles.hint} aria-live="polite">
-          {current ? `${current.hint} 놓을 차례예요` : "이게 서주리라고? 바로 저장하거나 공유해요"}
+          {current ? `${current.hint} 놓을 차례예요` : "이게 서주리라고? 모음집에 올려서 다 같이 봐요"}
         </p>
 
         {!done ? (
@@ -254,17 +275,21 @@ export default function FaceGame() {
         ) : (
           <div className={styles.finish}>
             {notice && <p className="hint">{notice}</p>}
+            <button className="btn" onClick={upload} disabled={!png?.jpeg || uploading}>
+              {uploading ? "올리는 중…" : "모음집에 올리기"}
+            </button>
             <div className={styles.finishRow}>
               <button className="btn dark sm" onClick={download} disabled={!png}>
                 이미지 저장
               </button>
-              <button className="btn sm" onClick={share} disabled={!png}>
+              <button className="btn ghost sm" onClick={share} disabled={!png}>
                 공유하기
               </button>
+              <button className="btn ghost sm" onClick={reset} disabled={uploading}>
+                다시 하기
+              </button>
             </div>
-            <button className="btn ghost sm" onClick={reset}>
-              처음부터 다시
-            </button>
+            <p className={styles.note}>올리면 닉네임과 함께 모음집에 걸려요. 내 것은 나중에 지울 수 있어요.</p>
           </div>
         )}
       </div>
