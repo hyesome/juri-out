@@ -179,6 +179,7 @@ export default function FaceGame() {
 
   async function share() {
     if (!png) return;
+    if (/KAKAOTALK/i.test(navigator.userAgent)) return download(); // 카톡 안에서는 공유·저장 모두 막혀 있어 안내만
     const file = new File([png.blob], "face.png", { type: "image/png" });
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: "얘야 얼굴이 왜그러니" }).catch(() => {});
