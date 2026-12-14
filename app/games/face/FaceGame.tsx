@@ -167,6 +167,10 @@ export default function FaceGame() {
 
   function download() {
     if (!png) return;
+    if (/KAKAOTALK/i.test(navigator.userAgent)) {
+      setNotice("카카오톡 안에서는 이미지 저장이 안 돼요. 오른쪽 위(또는 아래) 메뉴에서 '다른 브라우저로 열기'를 눌러 주세요.");
+      return;
+    }
     const a = document.createElement("a");
     a.href = png.url;
     a.download = "얘야-얼굴이-왜그러니.png";
@@ -175,6 +179,7 @@ export default function FaceGame() {
 
   async function share() {
     if (!png) return;
+    if (/KAKAOTALK/i.test(navigator.userAgent)) return download(); // 카톡 안에서는 공유·저장 모두 막혀 있어 안내만
     const file = new File([png.blob], "face.png", { type: "image/png" });
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title: "얘야 얼굴이 왜그러니" }).catch(() => {});
