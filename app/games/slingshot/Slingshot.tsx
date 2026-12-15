@@ -33,7 +33,7 @@ type LevelDef = {
 const LEVELS: LevelDef[] = [
   // Stage 1: 계단식 피라미드 요새
   {
-    birds: 2,
+    birds: 3,
     blocks: [
       { x: 1230, y: GROUND_Y - 40, w: 24, h: 80, mat: "stone" },
       { x: 1280, y: GROUND_Y - 65, w: 24, h: 130, mat: "stone" },
@@ -68,7 +68,7 @@ const LEVELS: LevelDef[] = [
   },
   // Stage 2: 쌍둥이 마천루 & 중앙 요새
   {
-    birds: 2,
+    birds: 3,
     blocks: [
       { x: 1245, y: GROUND_Y - 55, w: 24, h: 110, mat: "stone" },
       { x: 1295, y: GROUND_Y - 80, w: 26, h: 160, mat: "stone" },
@@ -104,7 +104,7 @@ const LEVELS: LevelDef[] = [
   },
   // Stage 3: 3중 벙커 미로
   {
-    birds: 2,
+    birds: 3,
     blocks: [
       { x: 1220, y: GROUND_Y - 65, w: 26, h: 130, mat: "stone" },
       { x: 1280, y: GROUND_Y - 45, w: 24, h: 90, mat: "stone" },
@@ -236,6 +236,7 @@ class SoundFX {
   }
 
   launch() { this.tone(220, 0.16, "triangle", 0.1, 520); }
+  dash() { this.tone(480, 0.14, "sawtooth", 0.08, 940); }
   hit(strength = 1) { this.tone(130 + Math.min(strength, 5) * 20, 0.06, "square", 0.04); }
   boom() {
     this.tone(140, 0.35, "sawtooth", 0.14, 38);
@@ -260,14 +261,14 @@ export default function Slingshot() {
   const sfxRef = useRef<SoundFX | null>(null);
   if (!sfxRef.current) sfxRef.current = new SoundFX();
 
-  const [hud, setHud] = useState<HudInfo>({ level: 1, score: 0, birds: 2, targets: 4 });
+  const [hud, setHud] = useState<HudInfo>({ level: 1, score: 0, birds: 3, targets: 4 });
   const [muted, setMuted] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [overlay, setOverlay] = useState<OverlayInfo>({
     visible: true,
     kicker: "OPERATION: RETIREMENT",
     title: "서주리 퇴임 작전",
-    desc: "타깃들을 모두 쓰러트리지 않으면 서주리를 퇴임시킬 수 없다! 계속 도전하라! 🔥\n단 2번의 기회 안에 모든 타겟을 쓰러뜨려라!",
+    desc: "타깃들을 모두 쓰러트리지 않으면 서주리를 퇴임시킬 수 없다! 계속 도전하라! 🔥\n단 3번의 기회 안에 모든 타겟을 쓰러뜨려라!\n(비행 중 화면 터치 / Space로 공중 대시!)",
     btnText: "작전 개시",
     showScore: false,
     scoreLabel: "",
@@ -442,7 +443,8 @@ export default function Slingshot() {
       stagesCleared: 0,
       stageScores: [0, 0, 0],
       stageClearedFlags: [false, false, false],
-      birdsLeft: 2,
+      birdsLeft: 3,
+      canDash: false,
       activeBird: null as Bird | null,
       hasLaunched: false,
       isDragging: false,
@@ -456,6 +458,7 @@ export default function Slingshot() {
       shockwaves: [] as { x: number; y: number; r: number; maxR: number; life: number; maxLife: number; color: string }[],
       popups: [] as { x: number; y: number; text: string; color: string; life: number; maxLife: number }[],
       trail: [] as { x: number; y: number; r: number; life: number }[],
+      windLines: [] as { x: number; y: number; len: number; speed: number; alpha: number; thick: number }[],
       cameraX: 35,
       cameraY: WORLD_H - VIEW_H - 12,
       shakeTime: 0,
@@ -463,8 +466,11 @@ export default function Slingshot() {
       flightTimer: 0,
       clearDelay: 0,
       animTime: 0,
+      baseScale: 1,
+      zoom: 1,
       scale: 1,
       viewW: VIEW_W,
+      viewH: VIEW_H,
       offsetX: 0,
       offsetY: 0,
       rafId: 0,
@@ -520,7 +526,9 @@ export default function Slingshot() {
       g.isDragging = false;
       g.isPanning = false;
       g.manualCam = false;
+      g.canDash = false;
       g.trail = [];
+      g.windLines = [];
       g.flightTimer = 0;
       g.status = "aiming";
       setDragging(false);
@@ -540,8 +548,12 @@ export default function Slingshot() {
       g.shockwaves = [];
       g.popups = [];
       g.trail = [];
+      g.zoom = 1;
+      g.scale = g.baseScale;
+      g.viewW = (canvas!.clientWidth || VIEW_W) / g.scale;
+      g.viewH = (canvas!.clientHeight || VIEW_H) / g.scale;
       g.cameraX = 35;
-      g.cameraY = WORLD_H - VIEW_H - 12;
+      g.cameraY = Math.max(0, WORLD_H - g.viewH - 12);
 
       g.blocks = lvl.blocks.map((b) => {
         const m = MATERIALS[b.mat];
@@ -655,6 +667,7 @@ export default function Slingshot() {
       g.activeBird.vy = dy * LAUNCH_SPEED;
       g.activeBird.launched = true;
       g.birdsLeft -= 1;
+      g.canDash = true;
       g.hasLaunched = true;
       g.manualCam = false;
       g.flightTimer = 0;
@@ -662,6 +675,17 @@ export default function Slingshot() {
       g.status = "flying";
       sfx.launch();
       syncHud();
+    }
+
+    function triggerDash() {
+      if (g.status !== "flying" || !g.canDash || !g.activeBird) return;
+      g.canDash = false;
+      g.activeBird.vx = g.activeBird.vx * 1.55 + 260;
+      g.activeBird.vy = g.activeBird.vy * 1.05 + 20;
+      spawnParticles(g.activeBird.x, g.activeBird.y, "#fbbf24", 20);
+      spawnShockwave(g.activeBird.x, g.activeBird.y, 75, "#fbbf24");
+      triggerShake(5, 0.16);
+      sfx.dash();
     }
 
     function resolveCircleVsBox(c: { x: number; y: number; r: number; vx: number; vy: number; sleeping?: boolean }, b: Block, restitution = 0.25) {
@@ -963,6 +987,25 @@ export default function Slingshot() {
       for (const tr of g.trail) tr.life -= dt;
       g.trail = g.trail.filter((tr) => tr.life > 0);
 
+      if (g.status === "flying" && g.activeBird && g.activeBird.launched) {
+        const spd = Math.hypot(g.activeBird.vx, g.activeBird.vy);
+        if (spd > 160 && Math.random() < Math.min(0.85, spd / 700)) {
+          const boost = !g.canDash ? 1.4 : 1.0;
+          g.windLines.push({
+            x: g.viewW + 20,
+            y: Math.random() * g.viewH,
+            len: (32 + Math.random() * 58) * boost,
+            speed: (420 + spd * 0.65) * boost,
+            alpha: (0.18 + Math.random() * 0.28) * boost,
+            thick: !g.canDash ? 2.2 : 1.3,
+          });
+        }
+      }
+      for (const wl of g.windLines) {
+        wl.x -= wl.speed * dt;
+      }
+      g.windLines = g.windLines.filter((wl) => wl.x + wl.len > -30);
+
       if (g.shakeTime > 0) {
         g.shakeTime -= dt;
         if (g.shakeTime <= 0) g.shakeMag = 0;
@@ -974,15 +1017,30 @@ export default function Slingshot() {
         for (let i = 0; i < sub; i++) stepPhysics(subDt);
       }
 
-      // Camera
-      const defaultCamY = WORLD_H - VIEW_H - 12;
-      let targetCamX = 35;
+      // Auto zoom-out on pull + Camera
+      let targetZoom = 1;
+      let pullPan = 0;
+      if (g.status === "aiming" && g.isDragging) {
+        const pullDist = Math.hypot(g.pullPos.x - SLING_X, g.pullPos.y - SLING_Y);
+        const pullRatio = Math.min(1, pullDist / MAX_PULL);
+        targetZoom = 1 - pullRatio * 0.42;
+        pullPan = pullRatio * 280;
+      }
+      g.zoom += (targetZoom - g.zoom) * Math.min(1, dt * 7);
+      g.scale = g.baseScale * g.zoom;
+      const cw = canvas!.clientWidth || VIEW_W;
+      const ch = canvas!.clientHeight || VIEW_H;
+      g.viewW = cw / g.scale;
+      g.viewH = ch / g.scale;
+
+      const defaultCamY = Math.max(0, WORLD_H - g.viewH - 12);
+      let targetCamX = Math.max(0, Math.min(WORLD_W - g.viewW, 35 + pullPan));
       let targetCamY = defaultCamY;
       if (g.status === "flying" && g.activeBird && g.activeBird.launched) {
         targetCamX = Math.max(0, Math.min(WORLD_W - g.viewW, g.activeBird.x - g.viewW * 0.38));
-        targetCamY = Math.max(0, Math.min(WORLD_H - VIEW_H, g.activeBird.y - VIEW_H * 0.52));
+        targetCamY = Math.max(0, Math.min(WORLD_H - g.viewH, g.activeBird.y - g.viewH * 0.52));
       } else if (g.status === "clearing") {
-        targetCamX = WORLD_W - g.viewW;
+        targetCamX = Math.max(0, WORLD_W - g.viewW);
         targetCamY = defaultCamY;
       }
       if (!g.manualCam || g.status !== "aiming") {
@@ -1101,15 +1159,15 @@ export default function Slingshot() {
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, g.viewW, VIEW_H);
+      ctx.rect(0, 0, g.viewW, g.viewH);
       ctx.clip();
 
-      const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+      const sky = ctx.createLinearGradient(0, 0, 0, g.viewH);
       sky.addColorStop(0, "#0f172a");
       sky.addColorStop(0.55, "#1e3a5f");
       sky.addColorStop(1, "#3b82a6");
       ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, g.viewW, VIEW_H);
+      ctx.fillRect(0, 0, g.viewW, g.viewH);
 
       ctx.translate(-g.cameraX + shakeX, -g.cameraY + shakeY);
 
@@ -1240,10 +1298,34 @@ export default function Slingshot() {
         const tr = g.trail[i];
         const alpha = Math.max(0, (tr.life / 0.42) * 0.45);
         const rad = Math.max(2, tr.r * (i / g.trail.length));
-        ctx.fillStyle = `rgba(252, 165, 165, ${alpha})`;
+        ctx.fillStyle = g.canDash ? `rgba(252, 165, 165, ${alpha})` : `rgba(251, 191, 36, ${alpha})`;
         ctx.beginPath();
         ctx.arc(tr.x, tr.y, rad, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Wind streaks around flying bird
+      if (g.status === "flying" && g.activeBird && g.activeBird.launched) {
+        const b = g.activeBird;
+        const spd = Math.hypot(b.vx, b.vy);
+        if (spd > 150) {
+          const ang = Math.atan2(b.vy, b.vx);
+          ctx.save();
+          ctx.translate(b.x, b.y);
+          ctx.rotate(ang);
+          ctx.strokeStyle = !g.canDash ? "rgba(253, 224, 71, 0.72)" : "rgba(255, 255, 255, 0.55)";
+          ctx.lineCap = "round";
+          for (let k = -1; k <= 1; k++) {
+            const yOff = k * (b.r * 0.68);
+            const wLen = Math.min(95, spd * 0.085) * (k === 0 ? 1.15 : 0.85);
+            ctx.lineWidth = k === 0 ? 2.6 : 1.7;
+            ctx.beginPath();
+            ctx.moveTo(-b.r * 0.4, yOff);
+            ctx.lineTo(-b.r * 0.4 - wLen, yOff);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
       }
 
       // Active Bird
@@ -1325,6 +1407,25 @@ export default function Slingshot() {
         ctx.restore();
       }
 
+      // Screen-space wind speed lines
+      if (g.windLines.length > 0) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        ctx.scale(dpr, dpr);
+        ctx.translate(g.offsetX, g.offsetY);
+        ctx.scale(g.scale, g.scale);
+        for (const wl of g.windLines) {
+          ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(0.65, wl.alpha)})`;
+          ctx.lineWidth = wl.thick;
+          ctx.beginPath();
+          ctx.moveTo(wl.x, wl.y);
+          ctx.lineTo(wl.x + wl.len, wl.y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       // Return-to-slingshot pill when panned
       if (g.status === "aiming" && g.cameraX > 180) {
         ctx.save();
@@ -1357,8 +1458,10 @@ export default function Slingshot() {
       canvas!.width = Math.max(1, Math.floor(w * dpr));
       canvas!.height = Math.max(1, Math.floor(h * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.scale = h / VIEW_H;
+      g.baseScale = h / VIEW_H;
+      g.scale = g.baseScale * g.zoom;
       g.viewW = w / g.scale;
+      g.viewH = h / g.scale;
       g.offsetX = 0;
       g.offsetY = 0;
       draw();
@@ -1374,6 +1477,10 @@ export default function Slingshot() {
 
     const onPointerDown = (e: PointerEvent) => {
       sfx.unlock();
+      if (g.status === "flying") {
+        triggerDash();
+        return;
+      }
       if (g.status !== "aiming" || !g.activeBird) return;
       const rect = canvas.getBoundingClientRect();
       const vx = (e.clientX - rect.left - g.offsetX) / g.scale;
@@ -1439,7 +1546,13 @@ export default function Slingshot() {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === "r" || e.key === "R") && g.status !== "menu") {
+      if (e.key === " " || e.code === "Space") {
+        if (g.status === "flying") {
+          e.preventDefault();
+          sfx.unlock();
+          triggerDash();
+        }
+      } else if ((e.key === "r" || e.key === "R") && g.status !== "menu") {
         setOverlay((o) => ({ ...o, visible: false }));
         setupLevel(g.levelIdx);
       }
