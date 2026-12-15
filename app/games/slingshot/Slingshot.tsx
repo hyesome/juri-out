@@ -4,24 +4,24 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./slingshot.module.css";
 
-const VIEW_W = 390;
-const VIEW_H = 225;
+const VIEW_W = 360;
+const VIEW_H = 310;
 const WORLD_W = 2000;
 const WORLD_H = 560;
 const GROUND_Y = 510;
 const SLING_X = 185;
 const SLING_Y = 395;
 const MAX_PULL = 110;
-const GRAVITY = 880;
-const LAUNCH_SPEED = 11.6;
+const GRAVITY = 780;
+const LAUNCH_SPEED = 13.4;
 
 type MatKey = "ice" | "wood" | "stone" | "tnt";
 
 const MATERIALS: Record<MatKey, { hp: number; color: string; stroke: string; mass: number; score: number }> = {
-  ice: { hp: 48, color: "#7dd3fc", stroke: "#e0f2fe", mass: 0.95, score: 60 },
-  wood: { hp: 98, color: "#d97706", stroke: "#fcd34d", mass: 1.6, score: 100 },
-  stone: { hp: 190, color: "#64748b", stroke: "#cbd5e1", mass: 2.8, score: 160 },
-  tnt: { hp: 26, color: "#dc2626", stroke: "#fca5a5", mass: 1.4, score: 250 },
+  ice: { hp: 34, color: "#7dd3fc", stroke: "#e0f2fe", mass: 0.9, score: 60 },
+  wood: { hp: 72, color: "#d97706", stroke: "#fcd34d", mass: 1.45, score: 100 },
+  stone: { hp: 135, color: "#64748b", stroke: "#cbd5e1", mass: 2.4, score: 160 },
+  tnt: { hp: 22, color: "#dc2626", stroke: "#fca5a5", mass: 1.3, score: 250 },
 };
 
 type LevelDef = {
@@ -464,6 +464,7 @@ export default function Slingshot() {
       clearDelay: 0,
       animTime: 0,
       scale: 1,
+      viewW: VIEW_W,
       offsetX: 0,
       offsetY: 0,
       rafId: 0,
@@ -692,16 +693,17 @@ export default function Slingshot() {
       const rvy = c.vy - b.vy;
       const velAlongNormal = rvx * nx + rvy * ny;
       if (velAlongNormal < 0) {
-        const j = (-(1 + restitution) * velAlongNormal) / (1 / 1.5 + 1 / b.mass);
-        c.vx += (j / 1.5) * nx;
-        c.vy += (j / 1.5) * ny;
+        const cMass = 2.2;
+        const j = (-(1 + restitution) * velAlongNormal) / (1 / cMass + 1 / b.mass);
+        c.vx += (j / cMass) * nx;
+        c.vy += (j / cMass) * ny;
         b.vx -= (j / b.mass) * nx;
         b.vy -= (j / b.mass) * ny;
         b.va += (nx * rvy - ny * rvx) * 0.012;
 
         const impact = Math.abs(velAlongNormal);
-        if (impact > 42) {
-          const dmg = impact * 0.22;
+        if (impact > 36) {
+          const dmg = impact * 0.34;
           b.hp -= dmg;
           sfx.hit(impact / 90);
           spawnParticles(closestX, closestY, MATERIALS[b.mat].color, 5, true);
@@ -977,10 +979,10 @@ export default function Slingshot() {
       let targetCamX = 35;
       let targetCamY = defaultCamY;
       if (g.status === "flying" && g.activeBird && g.activeBird.launched) {
-        targetCamX = Math.max(0, Math.min(WORLD_W - VIEW_W, g.activeBird.x - VIEW_W * 0.38));
+        targetCamX = Math.max(0, Math.min(WORLD_W - g.viewW, g.activeBird.x - g.viewW * 0.38));
         targetCamY = Math.max(0, Math.min(WORLD_H - VIEW_H, g.activeBird.y - VIEW_H * 0.52));
       } else if (g.status === "clearing") {
-        targetCamX = WORLD_W - VIEW_W;
+        targetCamX = WORLD_W - g.viewW;
         targetCamY = defaultCamY;
       }
       if (!g.manualCam || g.status !== "aiming") {
@@ -1099,7 +1101,7 @@ export default function Slingshot() {
 
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, VIEW_W, VIEW_H);
+      ctx.rect(0, 0, g.viewW, VIEW_H);
       ctx.clip();
 
       const sky = ctx.createLinearGradient(0, 0, 0, VIEW_H);
@@ -1107,7 +1109,7 @@ export default function Slingshot() {
       sky.addColorStop(0.55, "#1e3a5f");
       sky.addColorStop(1, "#3b82a6");
       ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      ctx.fillRect(0, 0, g.viewW, VIEW_H);
 
       ctx.translate(-g.cameraX + shakeX, -g.cameraY + shakeY);
 
@@ -1355,9 +1357,10 @@ export default function Slingshot() {
       canvas!.width = Math.max(1, Math.floor(w * dpr));
       canvas!.height = Math.max(1, Math.floor(h * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.scale = Math.min(w / VIEW_W, h / VIEW_H);
-      g.offsetX = (w - VIEW_W * g.scale) / 2;
-      g.offsetY = (h - VIEW_H * g.scale) / 2;
+      g.scale = h / VIEW_H;
+      g.viewW = w / g.scale;
+      g.offsetX = 0;
+      g.offsetY = 0;
       draw();
     }
 
@@ -1397,7 +1400,7 @@ export default function Slingshot() {
     const onPointerMove = (e: PointerEvent) => {
       if (g.isPanning && g.status === "aiming") {
         const dx = (e.clientX - g.panStart.x) / g.scale;
-        g.cameraX = Math.max(0, Math.min(WORLD_W - VIEW_W, g.panStart.camX - dx));
+        g.cameraX = Math.max(0, Math.min(WORLD_W - g.viewW, g.panStart.camX - dx));
         return;
       }
       if (!g.isDragging || g.status !== "aiming" || !g.activeBird) return;
@@ -1432,7 +1435,7 @@ export default function Slingshot() {
       e.preventDefault();
       g.manualCam = true;
       const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-      g.cameraX = Math.max(0, Math.min(WORLD_W - VIEW_W, g.cameraX + delta * 0.7));
+      g.cameraX = Math.max(0, Math.min(WORLD_W - g.viewW, g.cameraX + delta * 0.7));
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
