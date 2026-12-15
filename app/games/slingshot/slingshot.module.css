@@ -36,7 +36,8 @@
 .stageBox {
   position: relative;
   width: 100%;
-  aspect-ratio: 390 / 225;
+  height: min(62dvh, 420px);
+  min-height: 340px;
   border: 3px solid var(--ink);
   background: #0b1222;
   box-shadow: 4px 4px 0 var(--ink);
@@ -89,6 +90,7 @@
   align-items: center;
   justify-content: center;
   padding: 12px;
+  overflow-y: auto;
   z-index: 4;
 }
 
