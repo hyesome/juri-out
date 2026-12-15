@@ -11,9 +11,9 @@ const WORLD_H = 560;
 const GROUND_Y = 510;
 const SLING_X = 185;
 const SLING_Y = 395;
-const MAX_PULL = 110;
+const MAX_PULL = 115;
 const GRAVITY = 780;
-const LAUNCH_SPEED = 13.4;
+const LAUNCH_SPEED = 14.2;
 
 type MatKey = "ice" | "wood" | "stone" | "tnt";
 
@@ -1017,24 +1017,24 @@ export default function Slingshot() {
         for (let i = 0; i < sub; i++) stepPhysics(subDt);
       }
 
-      // Auto zoom-out on pull + Camera
-      let targetZoom = 1;
-      let pullPan = 0;
-      if (g.status === "aiming" && g.isDragging) {
-        const pullDist = Math.hypot(g.pullPos.x - SLING_X, g.pullPos.y - SLING_Y);
-        const pullRatio = Math.min(1, pullDist / MAX_PULL);
-        targetZoom = 1 - pullRatio * 0.42;
-        pullPan = pullRatio * 280;
-      }
-      g.zoom += (targetZoom - g.zoom) * Math.min(1, dt * 7);
-      g.scale = g.baseScale * g.zoom;
+      // Auto zoom-out on pull (full battlefield view from slingshot to targets)
       const cw = canvas!.clientWidth || VIEW_W;
       const ch = canvas!.clientHeight || VIEW_H;
+      let targetZoom = 1;
+      let pullRatio = 0;
+      if (g.status === "aiming" && g.isDragging) {
+        const pullDist = Math.hypot(g.pullPos.x - SLING_X, g.pullPos.y - SLING_Y);
+        pullRatio = Math.min(1, pullDist / MAX_PULL);
+        const fitZoom = Math.max(0.2, Math.min(0.6, cw / (g.baseScale * 1820)));
+        targetZoom = 1 - pullRatio * (1 - fitZoom);
+      }
+      g.zoom += (targetZoom - g.zoom) * Math.min(1, dt * 7.5);
+      g.scale = g.baseScale * g.zoom;
       g.viewW = cw / g.scale;
       g.viewH = ch / g.scale;
 
       const defaultCamY = Math.max(0, WORLD_H - g.viewH - 12);
-      let targetCamX = Math.max(0, Math.min(WORLD_W - g.viewW, 35 + pullPan));
+      let targetCamX = g.isDragging ? Math.max(0, 35 - pullRatio * 20) : 35;
       let targetCamY = defaultCamY;
       if (g.status === "flying" && g.activeBird && g.activeBird.launched) {
         targetCamX = Math.max(0, Math.min(WORLD_W - g.viewW, g.activeBird.x - g.viewW * 0.38));
